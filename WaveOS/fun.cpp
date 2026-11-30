@@ -190,100 +190,6 @@ struct WordsApp : App {
   }
 };
 
-// ===================================================================== PIXEL PET
-struct PetApp : App {
-  float food = 80, fun = 80, energy = 80, clean = 80;
-  uint32_t ageMin = 0, lastT = 0, lastSave = 0, actT = 0;
-  bool sleeping = false;
-  int act = -1;  // last action animation
-  String nameStr = "BLIP";
-  PetApp() { name = "PET"; }
-  void load() {
-    File f = SD.open("/waveos/pet.txt");
-    if (!f) return;
-    food = f.parseFloat(); fun = f.parseFloat(); energy = f.parseFloat(); clean = f.parseFloat(); ageMin = f.parseInt();
-    f.close();
-    // a little time passed while we were away
-    food = std::max(20.f, food - 10); fun = std::max(20.f, fun - 10);
-  }
-  void save() {
-    if (!sdOK) return;
-    File f = SD.open("/waveos/pet.txt", FILE_WRITE);
-    if (f) { f.printf("%.1f %.1f %.1f %.1f %u\n", food, fun, energy, clean, (unsigned)ageMin); f.close(); }
-  }
-  void enter() override { static bool l = false; if (!l) { l = true; load(); } lastT = millis(); }
-  void leave() override { save(); }
-  void tick() override {
-    float dt = (millis() - lastT) / 60000.f;  // minutes
-    lastT = millis();
-    static float ageAcc = 0;
-    ageAcc += dt; if (ageAcc >= 1) { ageMin += (int)ageAcc; ageAcc -= (int)ageAcc; }
-    if (sleeping) { energy = std::min(100.f, energy + 12 * dt); food -= 1 * dt; if (energy >= 100) sleeping = false; }
-    else { food -= 3 * dt; fun -= 4 * dt; energy -= 2.5f * dt; clean -= 2 * dt; }
-    food = constrain(food, 0.f, 100.f); fun = constrain(fun, 0.f, 100.f); energy = constrain(energy, 0.f, 100.f); clean = constrain(clean, 0.f, 100.f);
-    if (millis() - lastSave > 60000) { lastSave = millis(); save(); }
-  }
-  bool key(const KeyEv& e) override {
-    if (e.code != K_CHAR) return false;
-    char c = tolower(e.ch);
-    if (sleeping && c != 's') { toast("SHHH... SLEEPING (S = WAKE)", 900); return true; }
-    switch (c) {
-      case 'f': food = std::min(100.f, food + 25); act = 0; Audio::blip(660, 60, Audio::W_TRI, 0.2f); break;
-      case 'p': fun = std::min(100.f, fun + 20); energy = std::max(0.f, energy - 5); act = 1; Audio::blip(990, 60, Audio::W_SQUARE, 0.2f); break;
-      case 'c': clean = 100; act = 2; Audio::blip(1320, 80, Audio::W_SINE, 0.2f); break;
-      case 's': sleeping = !sleeping; act = 3; break;
-      default: return false;
-    }
-    actT = millis();
-    return true;
-  }
-  int mood() { float m = (food + fun + energy + clean) / 4; return m > 70 ? 2 : m > 40 ? 1 : 0; }
-  void bar(int x, int y, const char* n, float v, uint16_t c) {
-    text(x, y, n, T.grey, 1, false);
-    cv.fillRect(x + 34, y + 1, 50, 5, T.dim);
-    cv.fillRect(x + 34, y + 1, (int)(50 * v / 100), 5, v < 25 ? T.red : c);
-  }
-  void draw() override {
-    background();
-    statusBar("PIXEL PET", T.green);
-    int stage = ageMin < 30 ? 0 : ageMin < 180 ? 1 : 2;  // egg-baby, kid, adult
-    int cx = 70, cy = 66;
-    float bob = sleeping ? 0 : sinf(millis() / 300.f) * 2;
-    int sz = stage == 0 ? 14 : stage == 1 ? 18 : 22;
-    uint16_t body = stage == 2 ? T.purp : stage == 1 ? T.blue : T.cyan;
-    cv.fillEllipse(cx, cy + 22, sz, 4, T.bg2);  // shadow
-    cv.fillRoundRect(cx - sz, cy - sz + (int)bob, sz * 2, sz * 2, sz / 2, body);
-    cv.fillRoundRect(cx - sz + 3, cy - sz + 3 + (int)bob, sz * 2 - 6, 5, 3, lerpc(body, T.white, 0.35f));
-    if (stage >= 1) { cv.fillTriangle(cx - sz + 2, cy - sz + (int)bob, cx - sz + 8, cy - sz + (int)bob, cx - sz + 4, cy - sz - 7 + (int)bob, body);
-                      cv.fillTriangle(cx + sz - 2, cy - sz + (int)bob, cx + sz - 8, cy - sz + (int)bob, cx + sz - 4, cy - sz - 7 + (int)bob, body); }
-    int ey = cy - 4 + (int)bob;
-    bool blink = (millis() / 150) % 25 == 0;
-    if (sleeping || blink) { cv.drawFastHLine(cx - 9, ey, 5, T.bg0); cv.drawFastHLine(cx + 4, ey, 5, T.bg0); }
-    else { cv.fillRect(cx - 8, ey - 3, 4, 5, T.bg0); cv.fillRect(cx + 4, ey - 3, 4, 5, T.bg0); cv.drawPixel(cx - 7, ey - 2, T.white); cv.drawPixel(cx + 5, ey - 2, T.white); }
-    int m = mood(), my = cy + 7 + (int)bob;
-    if (m == 2) { cv.drawLine(cx - 5, my, cx, my + 3, T.bg0); cv.drawLine(cx, my + 3, cx + 5, my, T.bg0); }
-    else if (m == 1) cv.drawFastHLine(cx - 4, my + 1, 8, T.bg0);
-    else { cv.drawLine(cx - 5, my + 3, cx, my, T.bg0); cv.drawLine(cx, my, cx + 5, my + 3, T.bg0); }
-    if (clean < 35) for (int i = 0; i < 3; i++) cv.fillCircle(cx - sz - 6 + i * 4, cy + 14, 1, RGB(120, 90, 40));
-    if (sleeping) { int z = (millis() / 400) % 3; text(cx + sz, cy - sz - 4 - z * 4, "Z", T.white, 1, false); }
-    if (millis() - actT < 900) {
-      const char* fx[4] = {"YUM!", "YAY!", "*SPARKLE*", sleeping ? "ZZZ" : "MORNING!"};
-      if (act >= 0) textC(cx, 18, fx[act], T.yel);
-    }
-    int px = 134;
-    panel(px - 4, 15, 108, 72, T.edge);
-    bar(px, 20, "FOOD", food, T.green);
-    bar(px, 32, "FUN", fun, T.yel);
-    bar(px, 44, "SLEEP", energy, T.cyan);
-    bar(px, 56, "CLEAN", clean, T.blue);
-    char b[32];
-    snprintf(b, sizeof(b), "AGE %uH%02uM", (unsigned)(ageMin / 60), (unsigned)(ageMin % 60)); text(px, 70, b, T.grey, 1, false);
-    text(px, 94, stage == 0 ? "BABY" : stage == 1 ? "KID" : "ADULT", body);
-    text(px, 104, m == 2 ? "HAPPY :)" : m == 1 ? "OK" : "NEEDS YOU!", m == 0 ? T.red : T.white, 1, false);
-    hintBar({{"F", "FEED"}, {"P", "PLAY"}, {"C", "CLEAN"}, {"S", "SLEEP"}});
-  }
-};
-
 // ===================================================================== DOODLE (pixel art, saves BMP)
 struct DoodleApp : App {
   static constexpr int CW = 48, CH = 22, PXS = 5, OX = 0, OY = 13;
@@ -599,7 +505,6 @@ struct OracleApp : App {
 
 App* appSudoku = new SudokuApp();
 App* appWords = new WordsApp();
-App* appPet = new PetApp();
 App* appDoodle = new DoodleApp();
 App* appTtt = new TttApp();
 App* appBubbles = new BubblesApp();

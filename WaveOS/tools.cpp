@@ -9,7 +9,7 @@ namespace Expr {
 bool deg = false;
 double ans = 0;
 struct P {
-  const char* s; int i; double x; bool ok; int err;
+  const char* s; int i; double x; bool ok; int err; double y = 0; int absDepth = 0;
   char pk() { while (s[i] == ' ') i++; return s[i]; }
   void fail() { if (ok) { ok = false; err = i; } }
 };
@@ -28,13 +28,22 @@ static double primary(P& p) {
     p.i++; v = expr(p);
     if (p.pk() == ')') p.i++; else p.fail();
   } else if (c == '|') {
-    p.i++; v = fabs(expr(p));
+    p.i++; p.absDepth++; v = fabs(expr(p)); p.absDepth--;
     if (p.pk() == '|') p.i++; else p.fail();
   } else if (isalpha((unsigned char)c)) {
-    char id[8]; int n = 0;
-    while (isalpha((unsigned char)p.s[p.i]) && n < 7) id[n++] = tolower(p.s[p.i++]);
-    id[n] = 0;
+    // names are matched longest-first, so "sinx" = sin(x), "xsinx" = x*sin(x), "2pix" = 2*pi*x
+    static const char* NAMES[] = {"asin", "acos", "atan", "sinh", "cosh", "tanh", "sqrt", "cbrt", "floor", "ceil", "round", "sign",
+                                  "abs", "sin", "cos", "tan", "sec", "csc", "cot", "exp", "ln", "log", "ans", "pi", "x", "y", "e"};
+    char id[8] = ""; int best = 0;
+    for (const char* nm : NAMES) {
+      int L = strlen(nm), k = 0;
+      while (k < L && tolower((unsigned char)p.s[p.i + k]) == nm[k]) k++;
+      if (k == L && L > best) { best = L; strcpy(id, nm); }
+    }
+    if (!best) { p.fail(); return NAN; }
+    p.i += best;
     if (!strcmp(id, "x")) v = p.x;
+    else if (!strcmp(id, "y")) v = p.y;
     else if (!strcmp(id, "pi")) v = M_PI;
     else if (!strcmp(id, "e")) v = M_E;
     else if (!strcmp(id, "ans")) v = ans;
@@ -56,6 +65,14 @@ static double primary(P& p) {
       else if (!strcmp(id, "floor")) v = floor(a);
       else if (!strcmp(id, "ceil")) v = ceil(a);
       else if (!strcmp(id, "round")) v = round(a);
+      else if (!strcmp(id, "sinh")) v = sinh(a);
+      else if (!strcmp(id, "cosh")) v = cosh(a);
+      else if (!strcmp(id, "tanh")) v = tanh(a);
+      else if (!strcmp(id, "cbrt")) v = cbrt(a);
+      else if (!strcmp(id, "sign")) v = a > 0 ? 1 : a < 0 ? -1 : 0;
+      else if (!strcmp(id, "sec")) v = 1 / cos(trigIn(a));
+      else if (!strcmp(id, "csc")) v = 1 / sin(trigIn(a));
+      else if (!strcmp(id, "cot")) v = 1 / tan(trigIn(a));
       else p.fail();
     }
   } else {
@@ -87,7 +104,8 @@ static double term(P& p) {
     if (c == '*') { p.i++; v *= unary(p); }
     else if (c == '/') { p.i++; v /= unary(p); }
     else if (c == '%') { p.i++; v = fmod(v, unary(p)); }
-    else if (c == '(' || isalpha((unsigned char)c) || c == '|') { v *= unary(p); }  // implicit: 2x, 3(x+1)
+    else if (c == '(' || isalpha((unsigned char)c) || (c == '|' && !p.absDepth) || isdigit((unsigned char)c)) { v *= unary(p); }  // implicit: 2x, 3(x+1), x2
+    // (inside |...| a '|' closes it instead of starting a new one: |x-1|+|x+1| used to break)
     else break;
   }
   return v;
@@ -102,11 +120,12 @@ static double expr(P& p) {
   }
   return v;
 }
-double eval(const char* s, double x, bool* ok, int* err = nullptr) {
+double eval(const char* s, double x, bool* ok, int* err = nullptr, double y = 0, bool stripEq = true) {
   // accept "f(x)=..." / "y=..."
-  const char* eq = strchr(s, '=');
+  const char* eq = stripEq ? strchr(s, '=') : nullptr;
   if (eq) s = eq + 1;
   P p{s, 0, x, true, -1};
+  p.y = y;
   double v = expr(p);
   if (p.pk() != 0) p.fail();
   if (ok) *ok = p.ok;
@@ -227,38 +246,113 @@ struct CalcApp : App {
 };
 
 // ===================================================================== graph
+// Formulas: "y=2x+1", "sin x", "f(x)=x^2" plot y against x. Anything else with y or an "=" is an equation
+// drawn as a curve where both sides are equal: "x^2+y^2=4" (circle), "x=2" (vertical line), "xy=1".
+// The graph always works in radians (CALC's DEG setting used to flatten sin(x)).
 struct GraphApp : App {
   LineEdit fx[2];
-  int editing = -1;  // -1 view mode, 0 f, 1 g
+  String backup;             // ESC while editing puts the old formula back
+  int editing = -1;          // -1 view mode, 0 f, 1 g
   int traceFn = 0;
-  double xmin = -5, xmax = 5, ymin = -3, ymax = 3;
+  double xmin = -5, xmax = 5, ymin = -2.354, ymax = 2.354;  // same scale on x and y: circles look round
   int tx = 120;
-  bool dirty = true;
-  float ys[2][240];
-  bool valid[2] = {false, false};
-  const int GX = 0, GY = 12, GW = 240, GH = 113;
-  GraphApp() { name = "GRAPH"; fx[0].set("2x^2+x^3"); fx[1].set(""); }
+  bool dirty = true, help = false;
+  static constexpr int GX = 0, GY = 12, GW = 240, GH = 113;
+  float ys[2][GW];
+  bool valid[2] = {false, false}, implicitF[2] = {false, false};
+  String src[2];                    // what is evaluated (explicit: right side, implicit: (left)-(right))
+  uint8_t* bits[2] = {nullptr, nullptr};  // implicit curve pixels, GW x GH bitmap
+  GraphApp() { name = "GRAPH"; fx[0].set("y=sin(x)"); fx[1].set(""); }
   bool wantsAllKeys() override { return editing >= 0; }
   bool ownsPlusMinus() override { return true; }  // zoom
   double px2x(int px) { return xmin + (xmax - xmin) * px / (GW - 1); }
-  int y2py(double y) { return GY + (int)((ymax - y) / (ymax - ymin) * (GH - 1)); }
+  double py2y(int py) { return ymax - (ymax - ymin) * (py - GY) / (GH - 1); }
+  int y2py(double y) {  // clamped: huge values (1/x near 0) used to overflow the int and draw garbage
+    double v = GY + (ymax - y) / (ymax - ymin) * (GH - 1);
+    if (!(v > -30000)) v = -30000; if (v > 30000) v = 30000;
+    return (int)v;
+  }
+  // decide how to draw a formula
+  void classify(int f) {
+    String t = fx[f].s; t.trim();
+    String low = t; low.toLowerCase(); low.replace(" ", "");
+    int eq = low.indexOf('=');
+    implicitF[f] = false;
+    if (eq >= 0) {
+      String L = low.substring(0, eq), R = low.substring(eq + 1);
+      if (L == "y" || L == "f(x)" || L == "g(x)" || L == "f" || L == "g") { src[f] = R; return; }
+      if (R == "y") { src[f] = L; return; }
+      implicitF[f] = true; src[f] = "(" + L + ")-(" + R + ")"; return;
+    }
+    src[f] = low;
+    // no "=": an expression that uses y is "... = 0"
+    bool ok1, ok2;
+    double a = Expr::eval(low.c_str(), 0.37, &ok1, nullptr, 0.0, false), b = Expr::eval(low.c_str(), 0.37, &ok2, nullptr, 1.3, false);
+    if (ok1 && ok2 && a != b && !(isnan(a) && isnan(b))) implicitF[f] = true;
+  }
   void recompute() {
+    bool degWas = Expr::deg; Expr::deg = false;
     for (int f = 0; f < 2; f++) {
       valid[f] = fx[f].s.length() > 0;
       if (!valid[f]) continue;
+      classify(f);
       bool ok = true;
-      for (int i = 0; i < GW && ok; i++) ys[f][i] = Expr::eval(fx[f].s.c_str(), px2x(i), &ok);
+      if (!implicitF[f]) {
+        for (int i = 0; i < GW && ok; i++) ys[f][i] = Expr::eval(src[f].c_str(), px2x(i), &ok, nullptr, 0.0, false);
+        if (!ok) valid[f] = false;
+        continue;
+      }
+      // implicit: sample on a 2 px grid, mark where the sign changes between neighbours
+      if (!bits[f]) bits[f] = (uint8_t*)calloc(GW * GH / 8 + 1, 1);
+      if (!bits[f]) { valid[f] = false; continue; }
+      memset(bits[f], 0, GW * GH / 8 + 1);
+      const int S = 2, NX = GW / S + 1, NY = GH / S + 1;
+      std::vector<float> prev(NX), cur(NX);
+      for (int j = 0; j < NY && ok; j++) {
+        int py = GY + j * S;
+        double yv = py2y(py);
+        for (int i = 0; i < NX && ok; i++) cur[i] = Expr::eval(src[f].c_str(), px2x(i * S), &ok, nullptr, yv, false);
+        for (int i = 0; i < NX; i++) {
+          auto mark = [&](int x, int y) { if (x >= 0 && x < GW && y >= GY && y < GY + GH) { int k = (y - GY) * GW + x; bits[f][k >> 3] |= 1 << (k & 7); } };
+          auto cross = [](float a, float b) { return !isnan(a) && !isnan(b) && !isinf(a) && !isinf(b) && ((a <= 0) != (b <= 0)); };
+          if (i + 1 < NX && cross(cur[i], cur[i + 1])) { float t = cur[i] / (cur[i] - cur[i + 1]); mark(i * S + (int)(t * S + 0.5f), py); }
+          if (j > 0 && cross(prev[i], cur[i])) { float t = prev[i] / (prev[i] - cur[i]); mark(i * S, py - S + (int)(t * S + 0.5f)); }
+        }
+        std::swap(prev, cur);
+        if ((j & 7) == 0) yield();
+      }
       if (!ok) valid[f] = false;
     }
+    Expr::deg = degWas;
+    if (implicitF[traceFn] || !valid[traceFn]) for (int f = 0; f < 2; f++) if (valid[f] && !implicitF[f]) { traceFn = f; break; }
     dirty = false;
   }
+  bool onCurve(int f, int x, int y) { int k = (y - GY) * GW + x; return bits[f][k >> 3] & (1 << (k & 7)); }
+  bool traceable() { return valid[traceFn] && !implicitF[traceFn]; }
   void zoom(double k) {
     double cx = (xmin + xmax) / 2, cy = (ymin + ymax) / 2;
     double hw = (xmax - xmin) / 2 * k, hh = (ymax - ymin) / 2 * k;
     xmin = cx - hw; xmax = cx + hw; ymin = cy - hh; ymax = cy + hh; dirty = true;
   }
+  // fit the y range to the curve(s) in view (ignores the spikes next to asymptotes)
+  bool autoFit(bool onlyIfOff) {
+    if (dirty) recompute();
+    std::vector<float> v;
+    int inView = 0, total = 0;
+    for (int f = 0; f < 2; f++) if (valid[f] && !implicitF[f])
+      for (int i = 0; i < GW; i++) { float y = ys[f][i]; if (isfinite(y)) { v.push_back(y); total++; if (y >= ymin && y <= ymax) inView++; } }
+    if (v.size() < 4) return false;
+    if (onlyIfOff && inView * 3 >= total) return false;  // most of it is visible already
+    std::sort(v.begin(), v.end());
+    double lo = v[v.size() * 3 / 100], hi = v[v.size() - 1 - v.size() * 3 / 100];
+    if (hi - lo < 1e-9) { lo -= 1; hi += 1; }
+    double pad = (hi - lo) * 0.12;
+    ymin = lo - pad; ymax = hi + pad;
+    dirty = true;
+    return true;
+  }
   void jumpExtremum() {
-    if (!valid[traceFn]) return;
+    if (!traceable()) return;
     float* y = ys[traceFn];
     int best = -1, bd = 999;
     for (int i = 1; i < GW - 1; i++)
@@ -266,39 +360,55 @@ struct GraphApp : App {
     if (best >= 0) tx = best; else toast("NO MAX/MIN IN VIEW");
   }
   void jumpZero() {
-    if (!valid[traceFn]) return;
+    if (!traceable()) return;
     float* y = ys[traceFn];
     int best = -1, bd = 999;
     for (int i = 1; i < GW; i++)
-      if ((y[i - 1] <= 0) != (y[i] <= 0) && abs(i - tx) < bd && abs(i - tx) > 0) { bd = abs(i - tx); best = i; }
+      if (isfinite(y[i - 1]) && isfinite(y[i]) && (y[i - 1] <= 0) != (y[i] <= 0) && abs(i - tx) < bd && abs(i - tx) > 0) { bd = abs(i - tx); best = i; }
     if (best >= 0) tx = best; else toast("NO ZERO IN VIEW");
   }
+  void startEdit(int f, const char* fresh = nullptr) {
+    editing = f; backup = fx[f].s;
+    if (fresh) fx[f].set(fresh);
+  }
   bool key(const KeyEv& e) override {
+    if (help) { help = false; return true; }
     if (editing >= 0) {
-      if (e.code == K_ENTER || e.code == K_ESC) { editing = -1; dirty = true; return true; }
-      if (e.code == K_TAB) { editing = 1 - editing; return true; }
+      if (e.code == K_ESC) { fx[editing].set(backup); editing = -1; dirty = true; return true; }
+      if (e.code == K_ENTER) {
+        int f = editing; editing = -1; dirty = true;
+        recompute();
+        if (fx[f].s.length() && !valid[f]) toast("CAN'T READ THAT FORMULA", 1200);
+        else if (autoFit(true)) toast("ZOOMED TO FIT (A)", 800);
+        return true;
+      }
+      if (e.code == K_TAB) { editing = 1 - editing; backup = fx[editing].s; return true; }
       return fx[editing].handle(e);
     }
     KeyCode k = e.nav();
     double dx = (xmax - xmin), dy = (ymax - ymin);
     if (k == K_LEFT) { tx -= e.rep ? 4 : 1; if (tx < 0) { tx = 0; xmin -= dx / 10; xmax -= dx / 10; dirty = true; } return true; }
     if (k == K_RIGHT) { tx += e.rep ? 4 : 1; if (tx >= GW) { tx = GW - 1; xmin += dx / 10; xmax += dx / 10; dirty = true; } return true; }
-    if (k == K_UP) { ymin += dy / 10; ymax += dy / 10; return true; }
-    if (k == K_DOWN) { ymin -= dy / 10; ymax -= dy / 10; return true; }
-    if (k == K_ENTER || e.is('e')) { editing = traceFn; return true; }
-    if (e.code == K_TAB) { traceFn = valid[1 - traceFn] ? 1 - traceFn : traceFn; return true; }
-    if (e.code != K_CHAR) return false;
+    if (k == K_UP) { ymin += dy / 10; ymax += dy / 10; dirty |= implicitF[0] || implicitF[1]; return true; }
+    if (k == K_DOWN) { ymin -= dy / 10; ymax -= dy / 10; dirty |= implicitF[0] || implicitF[1]; return true; }
+    if (k == K_ENTER || e.is('e')) { startEdit(traceFn); return true; }
+    if (e.code == K_TAB) { int o = 1 - traceFn; if (valid[o] && !implicitF[o]) traceFn = o; return true; }
+    if (e.code != K_CHAR || e.fn) return false;
     switch (tolower(e.ch)) {
       case '-': case '_': zoom(1.25); return true;
       case '=': case '+': zoom(0.8); return true;
       case '[': xmin -= dx / 10; xmax -= dx / 10; dirty = true; return true;
       case ']': xmin += dx / 10; xmax += dx / 10; dirty = true; return true;
-      case '0': xmin = -5; xmax = 5; ymin = -3; ymax = 3; dirty = true; return true;
+      case '0': xmin = -5; xmax = 5; ymin = -2.354; ymax = 2.354; dirty = true; return true;
       case 'm': jumpExtremum(); return true;
       case 'z': jumpZero(); return true;
-      case 'g': editing = 1; return true;
-      case 'f': editing = 0; return true;
+      case 'a': if (!autoFit(false)) toast("NOTHING TO FIT", 700); return true;
+      case 'g': startEdit(1); return true;
+      case 'f': startEdit(0); return true;
+      case '?': case 'h': help = true; return true;
     }
+    // typing a formula straight away: "y" (or x, a digit, "s" for sin ...) starts a new one
+    if (e.ch > 32 && e.ch < 127) { char b[2] = {e.ch, 0}; startEdit(traceFn, b); return true; }
     return false;
   }
   void draw() override {
@@ -324,7 +434,7 @@ struct GraphApp : App {
     int ox = (int)((0 - xmin) / span * (GW - 1)), oy = y2py(0);
     if (oy >= GY && oy < GY + GH) cv.drawFastHLine(0, oy, GW, T.dim);
     if (ox >= 0 && ox < GW) cv.drawFastVLine(ox, GY, GH, T.dim);
-    // axis numbers
+    // axis numbers (x along the x axis, y along the y axis)
     for (double gx = ceil(xmin / step) * step; gx <= xmax; gx += step) {
       if (fabs(gx) < step / 2) continue;
       int px = (int)((gx - xmin) / span * (GW - 1));
@@ -332,29 +442,42 @@ struct GraphApp : App {
       int ly = constrain(oy + 3, GY + 2, GY + GH - 9);
       if (s.length() < 6) text(constrain(px - textW(s.c_str()) / 2, 1, GW - 1 - textW(s.c_str())), ly, s.c_str(), T.dim, 1, false);
     }
+    for (double gy = ceil(ymin / ystep) * ystep; gy <= ymax; gy += ystep) {
+      if (fabs(gy) < ystep / 2) continue;
+      int py = y2py(gy);
+      String s = Expr::fmt(gy);
+      if (s.length() < 6 && py > GY + 3 && py < GY + GH - 4) text(constrain(ox + 3, 1, GW - 1 - textW(s.c_str())), py - 3, s.c_str(), T.dim, 1, false);
+    }
     // curves
     uint16_t cols[2] = {T.yel, T.cyan};
     for (int f = 0; f < 2; f++) {
       if (!valid[f]) continue;
-      int prev = INT32_MIN;
-      for (int i = 0; i < GW; i++) {
-        float y = ys[f][i];
-        if (isnan(y) || isinf(y)) { prev = INT32_MIN; continue; }
-        int py = y2py(y);
-        if (prev != INT32_MIN && abs(py - prev) < GH * 3) {
-          int a = constrain(std::min(prev, py), GY - 1, GY + GH), b = constrain(std::max(prev, py), GY - 1, GY + GH);
+      if (implicitF[f]) {
+        for (int y = GY; y < GY + GH; y++) for (int x = 0; x < GW; x++) if (onCurve(f, x, y)) { cv.drawPixel(x, y, cols[f]); if (x + 1 < GW) cv.drawPixel(x + 1, y, lerpc(T.bg0, cols[f], 0.4f)); }
+        continue;
+      }
+      for (int pass = 0; pass < 2; pass++) {  // soft glow first, then the bright line on top
+        uint16_t c = pass ? cols[f] : lerpc(T.bg0, cols[f], 0.3f);
+        int prev = INT32_MIN;
+        for (int i = 0; i < GW; i++) {
+          float y = ys[f][i];
+          if (isnan(y) || isinf(y)) { prev = INT32_MIN; continue; }
+          int py = y2py(y);
+          // don't join the two ends of an asymptote (tan x, 1/x): both off screen on opposite sides
+          bool jump = prev != INT32_MIN && ((prev < GY && py >= GY + GH) || (prev >= GY + GH && py < GY));
+          int a = py, b = py;
+          if (prev != INT32_MIN && !jump) { a = std::min(prev, py); b = std::max(prev, py); if (b - a > 0) { if (py > prev) a++; else b--; } }
+          a = std::max(a, GY); b = std::min(b, GY + GH - 1);
           for (int yy = a; yy <= b; yy++) {
-            if (yy < GY || yy >= GY + GH) continue;
-            cv.drawPixel(i, yy, cols[f]);
-            cv.drawPixel(i - 1, yy, lerpc(T.bg0, cols[f], 0.25f));
-            cv.drawPixel(i + 1, yy, lerpc(T.bg0, cols[f], 0.25f));
+            if (pass) cv.drawPixel(i, yy, c);
+            else { if (i > 0) cv.drawPixel(i - 1, yy, c); if (i + 1 < GW) cv.drawPixel(i + 1, yy, c); cv.drawPixel(i, yy - 1, c); cv.drawPixel(i, yy + 1, c); }
           }
-        } else if (py >= GY && py < GY + GH) cv.drawPixel(i, py, cols[f]);
-        prev = py;
+          prev = py;
+        }
       }
     }
     // trace
-    if (valid[traceFn] && editing < 0) {
+    if (traceable() && editing < 0) {
       float y = ys[traceFn][tx];
       for (int yy = GY; yy < GY + GH; yy += 2) cv.drawPixel(tx, yy, T.purpD);
       int py = y2py(y);
@@ -363,23 +486,28 @@ struct GraphApp : App {
     statusBar("GRAPH", T.yel);
     // formula panel
     int ph = editing >= 0 ? 32 : (valid[0] && valid[1] ? 32 : 22);
-    panel(3, 14, 130, ph, editing >= 0 ? T.cyan : T.yel, T.panel);
+    int pw = editing >= 0 ? 234 : 130;
+    panel(3, 14, pw, ph, editing >= 0 ? T.cyan : T.yel, T.panel);
     for (int f = 0; f < 2; f++) {
       if (f == 1 && editing < 0 && !valid[1]) break;
       int y = 18 + f * 10;
-      text(7, y, f == 0 ? "F=" : "G=", cols[f], 1, false);
-      if (editing == f) fx[f].draw(20, y, 110, T.white, true);
-      else textFit(20, y, fx[f].s.length() ? fx[f].s.c_str() : "-", T.white, 110, false);
+      text(7, y, f == 0 ? "F:" : "G:", cols[f], 1, false);
+      if (editing == f) fx[f].draw(20, y, pw - 20, T.white, true);
+      else textFit(20, y, fx[f].s.length() ? fx[f].s.c_str() : "-", fx[f].s.length() && !valid[f] ? T.red : T.white, pw - 20, false);
     }
-    if (editing < 0 && valid[traceFn]) {
+    if (editing < 0 && traceable()) {
       char b[48];
-      snprintf(b, sizeof(b), "X=%s Y=%s", Expr::fmt(round(px2x(tx) * 1000) / 1000).c_str(), Expr::fmt(round(ys[traceFn][tx] * 1000) / 1000).c_str());
+      snprintf(b, sizeof(b), "X=%s Y=%s", Expr::fmt(round(px2x(tx) * 1000) / 1000).c_str(), Expr::fmt(round((double)ys[traceFn][tx] * 1000) / 1000).c_str());
       int y = 14 + ph + 2;
       cv.fillRect(3, y, textW(b) + 8, 11, T.bar);
       text(7, y + 2, b, T.cyan, 1, false);
     }
-    if (editing >= 0) hintBar({{"OK", "PLOT"}, {"TAB", "F/G"}, {"^", "POW"}, {"FN<>", "CURSOR"}});
-    else hintBar({{"<>", "TRACE"}, {"-=", "ZOOM"}, {"M", "MAX/MIN"}, {"Z", "ZERO"}, {"OK", "EDIT"}});
+    if (editing >= 0) hintBar({{"OK", "PLOT"}, {"ESC", "UNDO"}, {"TAB", "F/G"}, {"FN<>", "CURSOR"}});
+    else hintBar({{"<>", "TRACE"}, {"-=", "ZOOM"}, {"A", "FIT"}, {"OK", "EDIT"}, {"?", "HELP"}});
+    if (help)
+      helpOverlay("GRAPH", {"TYPE: Y=X^2  OR JUST X^2", "SIN X, 2SINX, |X-1|, SQRT X", "X^2+Y^2=4  CIRCLE", "X=2  VERTICAL LINE", "XY=1, Y^2=X  ANY EQUATION",
+                            "OK E  EDIT   F G  EDIT F / G", "TAB  TRACE F/G", "<> TRACE  ^v  MOVE UP/DOWN", "[ ]  MOVE LEFT/RIGHT", "- =  ZOOM  A  FIT  0  RESET",
+                            "M  MAX/MIN   Z  ZERO", "ALWAYS RADIANS"});
   }
 };
 

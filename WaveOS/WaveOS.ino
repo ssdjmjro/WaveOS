@@ -51,9 +51,11 @@ bool imuAccel(float& ax, float& ay, float& az) {
 }
 
 static String settingsText() {
-  char b[300];
-  snprintf(b, sizeof(b), "volume=%d\nmaxvol=%d\nbright=%d\ntheme=%d\nclick=%d\nirrx=%d\nshake=%d\ndim=%d\nsleep=%d\nmidich=%d\nrot=%d\nmusicoff=%d\nmute=%d\nbootsound=%d\n",
-           cfg.volume, cfg.maxVol, cfg.bright, cfg.theme, cfg.click, cfg.irRx, cfg.shake, cfg.dimSec, cfg.sleepMin, cfg.midiCh, cfg.rot, cfg.musicOff, cfg.mute, cfg.bootSound);
+  char b[400];
+  snprintf(b, sizeof(b), "volume=%d\nmaxvol=%d\nbright=%d\ntheme=%d\nclick=%d\nirrx=%d\nshake=%d\ndim=%d\nsleep=%d\nmidich=%d\nrot=%d\nmusicoff=%d\nmute=%d\nbootsound=%d\n"
+           "wall=%d\nclicktype=%d\nh12=%d\nbattpct=%d\nname=%s\n",
+           cfg.volume, cfg.maxVol, cfg.bright, cfg.theme, cfg.click, cfg.irRx, cfg.shake, cfg.dimSec, cfg.sleepMin, cfg.midiCh, cfg.rot, cfg.musicOff, cfg.mute, cfg.bootSound,
+           cfg.wall, cfg.clickType, cfg.h12, cfg.battPct, cfg.userName);
   return String(b);
 }
 void saveSettings() {  // now (used before deep sleep)
@@ -83,7 +85,7 @@ void loadSettings() {
     if (k == "volume") cfg.volume = constrain(v, 0, 255);
     else if (k == "maxvol") cfg.maxVol = constrain(v, 30, 255);
     else if (k == "bright") cfg.bright = constrain(v, 10, 255);
-    else if (k == "theme") cfg.theme = constrain(v, 0, 2);
+    else if (k == "theme") cfg.theme = constrain(v, 0, 7);
     else if (k == "mono") cfg.theme = v ? 1 : 0;
     else if (k == "click") cfg.click = v;
     else if (k == "irrx") cfg.irRx = (v == 2) ? 2 : 1;
@@ -95,6 +97,11 @@ void loadSettings() {
     else if (k == "musicoff") cfg.musicOff = constrain(v, 0, 250);
     else if (k == "mute") cfg.mute = v;
     else if (k == "bootsound") cfg.bootSound = v;
+    else if (k == "wall") cfg.wall = constrain(v, 0, 4);
+    else if (k == "clicktype") cfg.clickType = constrain(v, 0, 3);
+    else if (k == "h12") cfg.h12 = v;
+    else if (k == "battpct") cfg.battPct = v;
+    else if (k == "name") { String n = l.substring(e + 1); n.trim(); n.toUpperCase(); strlcpy(cfg.userName, n.c_str(), sizeof(cfg.userName)); }
   }
   f.close();
   cfg.volume = std::min(cfg.volume, cfg.maxVol);
@@ -142,11 +149,11 @@ void goHome() { openApp(appHome); }
 // ===================================================================== HOME (+ global search)
 struct HomeApp : App {
   struct Item { const char* n; int icon; App** target; };
-  static constexpr int N = 9;
+  static constexpr int N = 10;
   Item items[N] = {{"MUSIC", IC_MUSIC, &appMusic}, {"SYNTH", IC_SYNTH, &appSynth}, {"DRUMS", IC_DRUMS, &appDrums},
                    {"IR", IC_IR, &appIR},
                    {"TOOLS", IC_TOOLS, &appTools}, {"NOTES", IC_NOTES, &appNotes}, {"GAMES", IC_GAMES, &appGames},
-                   {"FUN", IC_FUN, &appFun}, {"SETUP", IC_SETUP, &appSettings}};
+                   {"FUN", IC_FUN, &appFun}, {"LAB", IC_LAB, &appLab}, {"SETUP", IC_SETUP, &appSettings}};
   int sel = 0;
   float anim = 0, phase = 0;
   // search
@@ -160,7 +167,7 @@ struct HomeApp : App {
   uint16_t acc(int i) {
     switch (i) {
       case 0: return T.cyan; case 1: return T.purp; case 2: return T.pink;
-      case 3: return T.red; case 4: return T.yel; case 5: return T.green; case 6: return T.blue; case 7: return T.green; default: return T.grey;
+      case 3: return T.red; case 4: return T.yel; case 5: return T.green; case 6: return T.blue; case 7: return T.green; case 8: return T.pink; default: return T.grey;
     }
   }
   const char* sub(int i) {
@@ -172,10 +179,11 @@ struct HomeApp : App {
       case 1: return Looper::playing ? "LOOPER RUNNING" : "ARP CHORDS LOOPER";
       case 2: return Drums::playing ? "BEAT RUNNING" : "16 STEP DRUM MACHINE";
       case 3: return "TV  LEARN  RECEIVE  .IR";
-      case 4: return "CALC METER FILES";
+      case 4: return "CALC CLOCK QR";
       case 5: return "MARKDOWN ON SD";
       case 6: return "17 GAMES";
       case 7: return "13 QUIET GAMES + TOYS";
+      case 8: return "FIREWORKS SAND FRACTAL";
       default: return "SOUND SCREEN THEME";
     }
   }
@@ -190,7 +198,7 @@ struct HomeApp : App {
                               {"MAZE", "z"}, {"FOUR", "4"}, {"TANKS", "k"}, {"ROCKS", "q"}, {"HOPPER", "p"},
                               {"SUDOKU", "1"}, {"WORDS", "2"}, {"PET", "3"}, {"DOODLE", "5"}, {"TIC TAC TOE", "6"}, {"BUBBLES", "7"}, {"ORACLE", "8"},
                               {"FLASHLIGHT", "l"}, {"MORSE", "o"}, {"FIVE", ""}, {"CODE", ""}, {"LIGHTS", ""}, {"SLIDE", ""},
-                              {"REFLEX", ""}, {"LIFE", ""}, {"METRONOME", ""}, {"LEVEL", ""}, {"CONVERT", ""}, {"DECIDE", ""}, {"METER", ""}, {"MULTIMETER", ""}, {"VOLTMETER", ""}, {"FILES", ""}, {"FILE MANAGER", ""}};
+                              {"REFLEX", ""}, {"LIFE", ""}, {"METRONOME", ""}, {"LEVEL", ""}, {"CONVERT", ""}, {"DECIDE", ""}, {"METER", ""}, {"MULTIMETER", ""}, {"VOLTMETER", ""}, {"FILES", ""}, {"FILE MANAGER", ""}, {"CLOCK", ""}, {"ALARM", ""}, {"QR CODE", ""}, {"PONG", ""}, {"FIREWORKS", ""}, {"SAND", ""}, {"FRACTAL", ""}, {"LAVA", ""}, {"SHAPES", ""}};
     for (int i = 0; i < (int)(sizeof(extra) / sizeof(extra[0])); i++) { String n = extra[i][0]; n.toLowerCase(); if (n.indexOf(lq) >= 0) res.push_back({3, i, String("APP  ") + extra[i][0]}); }
     std::vector<int> songs;
     searchSongs(q, songs, 6);
@@ -208,7 +216,7 @@ struct HomeApp : App {
       App* sub[] = {appCalc, appGraph, appResistor, appElec, appTimer, appSnake, app2048, appBlocks, appBreakout, appFlappy, appTyping, appRhythm,
                     appStarfall, appMines, appDuel, appEcho, appRunner, appMaze, appFour, appTanks, appRocks, appHopper,
                     appSudoku, appWords, appPet, appDoodle, appTtt, appBubbles, appOracle, appFlash, appMorse,
-                    appFive, appCode, appLights, appSlide, appReflex, appLife, appMetro, appLevel, appConvert, appDecide, appMeter, appMeter, appMeter, appFiles, appFiles};
+                    appFive, appCode, appLights, appSlide, appReflex, appLife, appMetro, appLevel, appConvert, appDecide, appMeter, appMeter, appMeter, appFiles, appFiles, appClock, appClock, appQr, appPong, appFireworks, appSand, appFractal, appLava, appShapes};
       openApp(sub[r.idx]);
     }
   }
@@ -227,7 +235,7 @@ struct HomeApp : App {
     if (k == K_LEFT || k == K_UP) { sel = (sel + N - 1) % N; return true; }
     if (k == K_RIGHT || k == K_DOWN) { sel = (sel + 1) % N; return true; }
     if (k == K_ENTER) { openApp(*items[sel].target); return true; }
-    if (e.code == K_CHAR && isdigit((unsigned char)e.ch)) { if (e.ch == '0') return true; sel = e.ch - '1'; openApp(*items[sel].target); return true; }  // 1-9
+    if (e.code == K_CHAR && isdigit((unsigned char)e.ch)) { sel = e.ch == '0' ? 9 : e.ch - '1'; openApp(*items[sel].target); return true; }  // 1-9, 0 = SETUP
     if (e.code == K_CHAR && isalpha((unsigned char)e.ch) && !e.fn) { searching = true; q = String(e.ch); runSearch(); return true; }
     if (k == K_ESC) return true;
     return false;
@@ -240,7 +248,7 @@ struct HomeApp : App {
     if (fabsf(sel - anim) < 0.01f) anim = sel;
     phase += 0.03f;
     background();
-    statusBar("HOME", T.cyan);
+    if (cfg.userName[0]) { char g[24]; snprintf(g, sizeof(g), "HI %s", cfg.userName); statusBar(g, T.cyan); } else statusBar("HOME", T.cyan);
     int cx = 120;
     for (int k = -3; k <= 3; k++) {
       int i = ((int)roundf(anim) + k + N * 10) % N;
@@ -265,7 +273,7 @@ struct HomeApp : App {
       int dx = cx - N * 4 + i * 8;
       cv.fillRect(dx, 108, i == sel ? 4 : 2, 2, i == sel ? T.cyan : T.dim);
     }
-    hintBar({{"<>", "MOVE"}, {"OK", "OPEN"}, {"1-9", "JUMP"}, {"A-Z", "SEARCH"}});
+    hintBar({{"<>", "MOVE"}, {"OK", "OPEN"}, {"0-9", "JUMP"}, {"A-Z", "SEARCH"}});
     if (searching) {
       panel(14, 16, 212, 106, T.cyan, T.bg1);
       frame(13, 15, 214, 108, lerpc(T.bg0, T.cyan, 0.3f));
@@ -299,7 +307,8 @@ struct MenuApp : App {
     if (k == K_LEFT || k == K_UP) { sel = (sel + n - 1) % n; return true; }
     if (k == K_RIGHT || k == K_DOWN) { sel = (sel + 1) % n; return true; }
     if (k == K_ENTER) { openApp(*items[sel].target); return true; }
-    if (e.code == K_CHAR && e.ch >= '1' && e.ch < '1' + n) { sel = e.ch - '1'; openApp(*items[sel].target); return true; }
+    if (e.code == K_CHAR && e.ch >= '1' && e.ch < '1' + std::min(n, 9)) { sel = e.ch - '1'; openApp(*items[sel].target); return true; }
+    if (e.code == K_CHAR && e.ch == '0' && n >= 10) { sel = 9; openApp(*items[sel].target); return true; }  // 10th: SETUP
     return false;
   }
   void draw() override {
@@ -331,33 +340,53 @@ struct MenuApp : App {
 static uint16_t accYel() { return T.yel; }
 static uint16_t accBlue() { return T.blue; }
 static uint16_t accGreen() { return T.green; }
+static uint16_t accPink() { return T.pink; }
 
 // ===================================================================== SETTINGS
+void keyClick() {  // the key click sound picked in SETUP
+  switch (cfg.clickType) {
+    case 1: Audio::blip(2000, 12, Audio::W_SINE, 0.14f); break;                                 // BEEP
+    case 2: Audio::blip(700, 10, Audio::W_TRI, 0.10f); break;                                    // SOFT
+    case 3: Audio::blip(180, 6, Audio::W_SQUARE, 0.2f); Audio::blip(3200, 4, Audio::W_SQUARE, 0.08f); break;  // TYPEWRITER
+    default: Audio::blip(1400, 8, Audio::W_SQUARE, 0.12f); break;                                // TICK
+  }
+}
 struct SettingsApp : App {
+  enum Item { VOLUME, MAXVOL, BRIGHT, THEME, WALL, NAME, CLICK, CLOCK12, BATTPCT, SHAKE, SAVER, SLEEP, IRRX, FLIP, MUSICOFF, BOOTSND, BATTERY, ABOUT, N };
   int sel = 0, top = 0;
-  static constexpr int N = 14;
+  bool editName = false; String nameIn;
   SettingsApp() { name = "SETUP"; }
-  void leave() override { saveSettingsLater(); }
+  bool wantsAllKeys() override { return editName; }
+  void leave() override { editName = false; saveSettingsLater(); }
+  template <size_t K> static uint8_t cycle(const uint8_t (&o)[K], uint8_t v, int d) { int i = 0; while (i < (int)K && o[i] != v) i++; return o[((i + d) % (int)K + K) % K]; }
   void adjust(int d) {
     switch (sel) {
-      case 0: cfg.volume = constrain(cfg.volume + d * 15, 0, (int)cfg.maxVol); cfg.mute = false; applyVolume(); Audio::blip(880, 60); break;
-      case 1: cfg.maxVol = constrain(cfg.maxVol + d * 15, 30, 255); cfg.volume = std::min(cfg.volume, cfg.maxVol); applyVolume(); break;
-      case 2: cfg.bright = constrain(cfg.bright + d * 20, 10, 255); M5Cardputer.Display.setBrightness(cfg.bright); break;
-      case 3: {
-        int nt = customThemeExists() ? 3 : 2;
-        cfg.theme = (cfg.theme + nt + d) % nt; cfg.mono = cfg.theme == 1; applyTheme(cfg.theme); break;
-      }
-      case 4: cfg.click = !cfg.click; break;
-      case 5: cfg.shake = !cfg.shake; break;
-      case 6: { const uint8_t o[] = {0, 30, 60, 120, 240}; int i = 0; while (i < 5 && o[i] != cfg.dimSec) i++; cfg.dimSec = o[(i + 5 + d) % 5]; break; }
-      case 7: { const uint8_t o[] = {0, 5, 10, 30, 60}; int i = 0; while (i < 5 && o[i] != cfg.sleepMin) i++; cfg.sleepMin = o[(i + 5 + d) % 5]; break; }
-      case 8: cfg.irRx = cfg.irRx == 1 ? 2 : 1; break;
-      case 9: cfg.rot = cfg.rot == 1 ? 3 : 1; applyRotation(); break;
-      case 10: { const uint8_t o[] = {0, 10, 20, 45, 90}; int i = 0; while (i < 5 && o[i] != cfg.musicOff) i++; cfg.musicOff = o[(i + 5 + d) % 5]; break; }
-      case 11: cfg.bootSound = !cfg.bootSound; break;
+      case VOLUME: cfg.volume = constrain(cfg.volume + d * 15, 0, (int)cfg.maxVol); cfg.mute = false; applyVolume(); Audio::blip(880, 60); break;
+      case MAXVOL: cfg.maxVol = constrain(cfg.maxVol + d * 15, 30, 255); cfg.volume = std::min(cfg.volume, cfg.maxVol); applyVolume(); break;
+      case BRIGHT: cfg.bright = constrain(cfg.bright + d * 20, 10, 255); M5Cardputer.Display.setBrightness(cfg.bright); break;
+      case THEME: cfg.theme = themeNext(cfg.theme, d); cfg.mono = cfg.theme == 1; applyTheme(cfg.theme); break;
+      case WALL: cfg.wall = (cfg.wall + 5 + d) % 5; rebuildBackground(); break;
+      case NAME: editName = true; nameIn = cfg.userName; break;
+      case CLICK: { int v = cfg.click ? cfg.clickType + 1 : 0; v = (v + 5 + d) % 5; cfg.click = v > 0; if (v) cfg.clickType = v - 1; keyClick(); break; }
+      case CLOCK12: cfg.h12 = !cfg.h12; break;
+      case BATTPCT: cfg.battPct = !cfg.battPct; break;
+      case SHAKE: cfg.shake = !cfg.shake; break;
+      case SAVER: { static const uint8_t o[] = {0, 30, 60, 120, 240}; cfg.dimSec = cycle(o, cfg.dimSec, d); break; }
+      case SLEEP: { static const uint8_t o[] = {0, 5, 10, 30, 60}; cfg.sleepMin = cycle(o, cfg.sleepMin, d); break; }
+      case IRRX: cfg.irRx = cfg.irRx == 1 ? 2 : 1; break;
+      case FLIP: cfg.rot = cfg.rot == 1 ? 3 : 1; applyRotation(); break;
+      case MUSICOFF: { static const uint8_t o[] = {0, 10, 20, 45, 90}; cfg.musicOff = cycle(o, cfg.musicOff, d); break; }
+      case BOOTSND: cfg.bootSound = !cfg.bootSound; break;
     }
   }
   bool key(const KeyEv& e) override {
+    if (editName) {
+      if (e.code == K_ESC) { editName = false; return true; }
+      if (e.code == K_ENTER) { nameIn.trim(); nameIn.toUpperCase(); strlcpy(cfg.userName, nameIn.c_str(), sizeof(cfg.userName)); editName = false; toast(cfg.userName[0] ? "HI!" : "NAME CLEARED", 800); return true; }
+      if (e.code == K_BACK) { if (nameIn.length()) nameIn.remove(nameIn.length() - 1); return true; }
+      if (e.code == K_CHAR && !e.fn && e.ch >= 32 && e.ch < 127 && nameIn.length() < 12) nameIn += (char)toupper(e.ch);
+      return true;
+    }
     KeyCode k = e.nav();
     if (k == K_UP) { sel = (sel + N - 1) % N; return true; }
     if (k == K_DOWN) { sel = (sel + 1) % N; return true; }
@@ -372,7 +401,8 @@ struct SettingsApp : App {
   void draw() override {
     background();
     statusBar("SETUP", T.grey);
-    const char* names[N] = {"VOLUME", "MAX VOLUME", "BRIGHTNESS", "THEME", "KEY CLICK", "SHAKE SHUFFLE", "SCREENSAVER", "AUTO SLEEP", "IR RX PIN", "SCREEN FLIP", "MUSIC SCR OFF", "BOOT SOUND", "BATTERY", "ABOUT"};
+    static const char* names[N] = {"VOLUME", "MAX VOLUME", "BRIGHTNESS", "THEME", "WALLPAPER", "YOUR NAME", "KEY CLICK", "CLOCK", "BATTERY %", "SHAKE SHUFFLE",
+                                   "SCREENSAVER", "AUTO SLEEP", "IR RX PIN", "SCREEN FLIP", "MUSIC SCR OFF", "BOOT SOUND", "BATTERY", "ABOUT"};
     panel(4, 15, 232, 108, T.edge);
     const int rows = 8;
     if (sel < top) top = sel;
@@ -385,24 +415,32 @@ struct SettingsApp : App {
       char b[40] = "";
       bool hasBar = false;
       switch (i) {
-        case 0: hasBar = true; bar(110, y + 2, 80, cfg.volume / 255.f); snprintf(b, sizeof(b), "%d%%", cfg.volume * 100 / 255); break;
-        case 1: hasBar = true; bar(110, y + 2, 80, cfg.maxVol / 255.f); snprintf(b, sizeof(b), "%d%%", cfg.maxVol * 100 / 255); break;
-        case 2: hasBar = true; bar(110, y + 2, 80, cfg.bright / 255.f); snprintf(b, sizeof(b), "%d%%", cfg.bright * 100 / 255); break;
-        case 3: snprintf(b, sizeof(b), "< %s >", cfg.theme == 0 ? "NEON" : (cfg.theme == 1 ? "MONO" : "CUSTOM")); break;
-        case 4: snprintf(b, sizeof(b), "%s", cfg.click ? "ON" : "OFF"); break;
-        case 5: snprintf(b, sizeof(b), "%s", cfg.shake ? "ON" : "OFF"); break;
-        case 6: if (cfg.dimSec) snprintf(b, sizeof(b), "%dS", cfg.dimSec); else snprintf(b, sizeof(b), "NEVER"); break;
-        case 7: if (cfg.sleepMin) snprintf(b, sizeof(b), "%d MIN", cfg.sleepMin); else snprintf(b, sizeof(b), "NEVER"); break;
-        case 8: snprintf(b, sizeof(b), "GROVE G%d", cfg.irRx); break;
-        case 9: snprintf(b, sizeof(b), "%s", cfg.rot == 3 ? "NORMAL" : "FLIPPED"); break;
-        case 10: if (cfg.musicOff) snprintf(b, sizeof(b), "%dS", cfg.musicOff); else snprintf(b, sizeof(b), "NEVER"); break;
-        case 11: snprintf(b, sizeof(b), "%s", cfg.bootSound ? "ON" : "OFF"); break;
-        case 12: snprintf(b, sizeof(b), "%d%%  %.2fV %s", Batt::pct, Batt::mv / 1000.f, Batt::charging ? "CHARGING" : Batt::usb ? "FULL" : "ON BATTERY"); break;
-        case 13: snprintf(b, sizeof(b), "%s V%s", FW_NAME, FW_VER); break;
+        case VOLUME: hasBar = true; bar(110, y + 2, 80, cfg.volume / 255.f); snprintf(b, sizeof(b), "%d%%", cfg.volume * 100 / 255); break;
+        case MAXVOL: hasBar = true; bar(110, y + 2, 80, cfg.maxVol / 255.f); snprintf(b, sizeof(b), "%d%%", cfg.maxVol * 100 / 255); break;
+        case BRIGHT: hasBar = true; bar(110, y + 2, 80, cfg.bright / 255.f); snprintf(b, sizeof(b), "%d%%", cfg.bright * 100 / 255); break;
+        case THEME: {
+          snprintf(b, sizeof(b), "< %s >", themeName(cfg.theme));
+          for (int k = 0; k < 4; k++) cv.fillRect(196 + k * 9, y, 7, 7, k == 0 ? T.cyan : k == 1 ? T.blue : k == 2 ? T.purp : T.pink);  // swatches
+          break;
+        }
+        case WALL: { static const char* W[5] = {"GLOW", "STARS", "GRID", "DOTS", "PLAIN"}; snprintf(b, sizeof(b), "< %s >", W[cfg.wall]); break; }
+        case NAME: snprintf(b, sizeof(b), "%s", cfg.userName[0] ? cfg.userName : "(OK TO SET)"); break;
+        case CLICK: { static const char* C[4] = {"TICK", "BEEP", "SOFT", "TYPEWRITER"}; snprintf(b, sizeof(b), "< %s >", cfg.click ? C[cfg.clickType] : "OFF"); break; }
+        case CLOCK12: snprintf(b, sizeof(b), "%s", cfg.h12 ? "12 HOUR" : "24 HOUR"); break;
+        case BATTPCT: snprintf(b, sizeof(b), "%s", cfg.battPct ? "SHOW" : "HIDE"); break;
+        case SHAKE: snprintf(b, sizeof(b), "%s", cfg.shake ? "ON" : "OFF"); break;
+        case SAVER: if (cfg.dimSec) snprintf(b, sizeof(b), "%dS", cfg.dimSec); else snprintf(b, sizeof(b), "NEVER"); break;
+        case SLEEP: if (cfg.sleepMin) snprintf(b, sizeof(b), "%d MIN", cfg.sleepMin); else snprintf(b, sizeof(b), "NEVER"); break;
+        case IRRX: snprintf(b, sizeof(b), "GROVE G%d", cfg.irRx); break;
+        case FLIP: snprintf(b, sizeof(b), "%s", cfg.rot == 3 ? "NORMAL" : "FLIPPED"); break;
+        case MUSICOFF: if (cfg.musicOff) snprintf(b, sizeof(b), "%dS", cfg.musicOff); else snprintf(b, sizeof(b), "NEVER"); break;
+        case BOOTSND: snprintf(b, sizeof(b), "%s", cfg.bootSound ? "ON" : "OFF"); break;
+        case BATTERY: snprintf(b, sizeof(b), "%d%%  %.2fV %s", Batt::pct, Batt::mv / 1000.f, Batt::charging ? "CHARGING" : Batt::usb ? "FULL" : "ON BATTERY"); break;
+        case ABOUT: snprintf(b, sizeof(b), "%s V%s", FW_NAME, FW_VER); break;
       }
-      text(hasBar ? 196 : 120, y, b, s ? T.cyan : T.grey, 1, false);
+      text(hasBar ? 196 : 110, y, b, s ? T.cyan : T.grey, 1, false);
     }
-    if (sel == N - 1) {
+    if (sel == ABOUT) {
       char info[64];
       cv.fillRect(6, 98, 228, 23, T.panel);
       uint64_t total = sdOK ? SD.totalBytes() / (1024 * 1024) : 0, used = sdOK ? SD.usedBytes() / (1024 * 1024) : 0;
@@ -413,11 +451,16 @@ struct SettingsApp : App {
                M5.getBoard() == m5::board_t::board_M5CardputerADV ? "ADV" : "CP", M5.Imu.isEnabled() ? "OK" : "--");
       text(12, 110, info, T.dim, 1, false);
     }
+    if (editName) {
+      panel(30, 46, 180, 40, T.cyan, T.bg1);
+      text(36, 51, "YOUR NAME (OK = SAVE)", T.cyan, 1, false);
+      text(36, 66, (nameIn + ((millis() / 400) % 2 ? "_" : " ")).c_str(), T.white, 2);
+    }
     hintBar({{"^v", "SELECT"}, {"<>", "CHANGE"}, {"ESC", "BACK"}});
   }
 };
 
-App *appHome, *appTools, *appGames, *appSettings, *appFun;
+App *appHome, *appTools, *appGames, *appSettings, *appFun, *appLab;
 
 // ------------------------------------------------------------------ screenshot (FN+P) -> /screenshots/shotN.bmp
 static void screenshot() {
@@ -537,6 +580,7 @@ static void deepSleep() {
   M5Cardputer.Display.setBrightness(0);
   M5Cardputer.Display.sleep();
   esp_sleep_enable_ext0_wakeup(GPIO_NUM_0, 0);
+  { extern uint32_t clockSecondsToAlarm(); uint32_t a = clockSecondsToAlarm(); if (a) esp_sleep_enable_timer_wakeup((uint64_t)a * 1000000ULL); }  // alarm
   esp_deep_sleep_start();
 }
 
@@ -577,13 +621,18 @@ static void lightSleep() {
     gpio_wakeup_enable(GPIO_NUM_0, GPIO_INTR_LOW_LEVEL);
     if (adv) { gpio_intr_disable((gpio_num_t)KB_INT); gpio_wakeup_enable((gpio_num_t)KB_INT, GPIO_INTR_LOW_LEVEL); }
     esp_sleep_enable_gpio_wakeup();
-    esp_sleep_enable_timer_wakeup(20ULL * 60 * 1000000);
+    extern uint32_t clockSecondsToAlarm();
+    uint32_t alarmIn = clockSecondsToAlarm();  // wake up in time for the alarm
+    uint64_t wakeS = 20 * 60;
+    if (alarmIn && alarmIn < wakeS) wakeS = std::max<uint32_t>(1, alarmIn);
+    esp_sleep_enable_timer_wakeup(wakeS * 1000000ULL);
     esp_light_sleep_start();
     esp_sleep_wakeup_cause_t why = esp_sleep_get_wakeup_cause();
     gpio_wakeup_disable(GPIO_NUM_0);
     if (adv) { gpio_wakeup_disable((gpio_num_t)KB_INT); gpio_set_intr_type((gpio_num_t)KB_INT, GPIO_INTR_ANYEDGE); gpio_intr_enable((gpio_num_t)KB_INT); }
     esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
     if (why != ESP_SLEEP_WAKEUP_TIMER) break;
+    if (alarmIn && alarmIn <= wakeS) break;  // alarm time: wake up fully (clockTick rings)
     slept += 20;
     Batt::tick();
     if (slept >= 180 || (!Batt::usb && Batt::pct >= 0 && Batt::mv > 2500 && Batt::mv < 3400)) { D.wakeup(); deepSleep(); }
@@ -708,7 +757,7 @@ void setup() {
                                    {"TIMER", "STOPWATCH", IC_TIMER, &appTimer}, {"METRONOME", "TAP TEMPO", IC_METRO, &appMetro},
                                    {"FLASHLIGHT", "LIGHT / SOS", IC_FLASH, &appFlash}, {"MORSE", "BEEP CODE", IC_MORSE, &appMorse},
                                    {"LEVEL", "TILT METER", IC_LEVEL, &appLevel}, {"CONVERT", "UNITS", IC_CONV, &appConvert},
-                                   {"DECIDE", "WHEEL + VS", IC_DECIDE, &appDecide}, {"METER", "VOLT OHM LOGIC", IC_METER, &appMeter}, {"FILES", "SD CARD", IC_FILES, &appFiles}}, accYel);
+                                   {"DECIDE", "WHEEL + VS", IC_DECIDE, &appDecide}, {"METER", "VOLT OHM LOGIC", IC_METER, &appMeter}, {"FILES", "SD CARD", IC_FILES, &appFiles}, {"CLOCK", "ALARM + DESK", IC_CLOCK, &appClock}, {"QR CODE", "TEXT TO QR", IC_QR, &appQr}}, accYel);
   appGames = new MenuApp("GAMES", {{"STARFALL", "SHOOTER", IC_STARFALL, &appStarfall}, {"RUNNER", "ENDLESS", IC_RUNNER, &appRunner},
                                    {"SNAKE", "CLASSIC", IC_SNAKE, &appSnake}, {"BLOCKS", "LINE CLEAR", IC_BLOCKS, &appBlocks},
                                    {"MERGE", "NUMBERS", IC_2048, &app2048}, {"MINES", "LOGIC", IC_MINES, &appMines},
@@ -717,8 +766,12 @@ void setup() {
                                    {"TYPING", "WORD RAIN", IC_TYPING, &appTyping}, {"RHYTHM", "D F J K", IC_RHYTHM, &appRhythm},
                                    {"ROCKS", "SPACE ROCKS", IC_ROCKS, &appRocks}, {"TANKS", "ARTILLERY", IC_TANKS, &appTanks},
                                    {"FOUR", "VS CPU", IC_FOUR, &appFour}, {"HOPPER", "CROSS IT", IC_HOPPER, &appHopper},
-                                   {"MAZE", "ESCAPE", IC_MAZE, &appMaze}}, accBlue);
+                                   {"MAZE", "ESCAPE", IC_MAZE, &appMaze}, {"PONG", "CPU / 2P", IC_PONG, &appPong}}, accBlue);
   appSettings = new SettingsApp();
+  appLab = new MenuApp("LAB", {{"FIREWORKS", "EVERY KEY", IC_FIREWORKS, &appFireworks}, {"SAND", "PHYSICS BOX", IC_SAND, &appSand},
+                               {"FRACTAL", "ZOOM FOREVER", IC_FRACTAL, &appFractal}, {"LAVA", "LAVA LAMP", IC_LAVA, &appLava},
+                               {"SHAPES", "3D + TILT", IC_SHAPES, &appShapes}}, accPink);
+  for (App* a : {appFireworks, appSand, appFractal, appLava, appShapes}) a->parent = appLab;
   appFun = new MenuApp("FUN", {{"SUDOKU", "LOGIC", IC_SUDOKU, &appSudoku}, {"WORDS", "GUESS IT", IC_WORDS, &appWords},
                                {"PIXEL PET", "CARE FOR IT", IC_PET, &appPet}, {"DOODLE", "PIXEL ART", IC_DOODLE, &appDoodle},
                                {"TIC TAC TOE", "CPU / 2P", IC_TTT, &appTtt}, {"BUBBLES", "POP POP", IC_BUBBLES, &appBubbles},
@@ -728,9 +781,9 @@ void setup() {
                                {"LIFE", "PIXEL LIFE", IC_LIFE, &appLife}}, accGreen);
   for (App* a : {appSudoku, appWords, appPet, appDoodle, appTtt, appBubbles, appOracle, appFive, appCode, appLights, appSlide, appReflex, appLife})
     a->parent = appFun;
-  for (App* a : {appCalc, appGraph, appResistor, appElec, appTimer, appMetro, appFlash, appMorse, appLevel, appConvert, appDecide, appMeter, appFiles}) a->parent = appTools;
+  for (App* a : {appCalc, appGraph, appResistor, appElec, appTimer, appMetro, appFlash, appMorse, appLevel, appConvert, appDecide, appMeter, appFiles, appClock, appQr}) a->parent = appTools;
   for (App* a : {appSnake, app2048, appBlocks, appBreakout, appFlappy, appTyping, appRhythm, appStarfall, appMines, appDuel, appEcho, appRunner,
-                 appMaze, appFour, appTanks, appRocks, appHopper})
+                 appMaze, appFour, appTanks, appRocks, appHopper, appPong})
     a->parent = appGames;
 
   libScanStart();  // music library scan runs in the background during the boot animation
@@ -743,6 +796,15 @@ void setup() {
     if (why) {
       char b[40]; snprintf(b, sizeof(b), "LAST RESET: %s", why);
       toast(b, 4000);
+      {  // also over USB, even without an SD card (the dump stays in flash until it is logged to SD)
+        static esp_core_dump_summary_t s0;
+        if (esp_core_dump_get_summary(&s0) == ESP_OK) {
+          char r0[120] = ""; esp_core_dump_get_panic_reason(r0, sizeof(r0));
+          Serial.printf("[crash] %s task=%s pc=0x%08x reason=%s\n[crash] bt=", why, s0.exc_task, (unsigned)s0.exc_pc, r0);
+          for (uint32_t i = 0; i < s0.exc_bt_info.depth && i < 16; i++) Serial.printf("0x%08x ", (unsigned)s0.exc_bt_info.bt[i]);
+          Serial.println();
+        }
+      }
       if (sdOK) {
         File f = SD.open("/waveos/crash.txt", FILE_APPEND);
         if (f) {
@@ -775,7 +837,7 @@ void setup() {
     if (f) f.close();
     SD.remove("/waveos/resume.txt");
     for (App* a : {appMusic, appSynth, appDrums, appIR, appNotes, appTools, appGames, appFun, appSettings, appCalc, appGraph, appResistor, appElec,
-                   appTimer, appMetro, appFlash, appMorse, appLevel, appConvert, appDecide, appMeter, appFiles, appSnake, app2048, appBlocks, appBreakout,
+                   appTimer, appMetro, appFlash, appMorse, appLevel, appConvert, appDecide, appMeter, appFiles, appClock, appQr, appPong, appFireworks, appSand, appFractal, appLava, appShapes, appSnake, app2048, appBlocks, appBreakout,
                    appFlappy, appTyping, appRhythm, appStarfall, appMines, appDuel, appEcho, appRunner, appMaze, appFour, appTanks, appRocks,
                    appHopper, appSudoku, appWords, appPet, appDoodle, appTtt, appBubbles, appOracle, appFive, appCode, appLights, appSlide,
                    appReflex, appLife})
@@ -809,12 +871,25 @@ static void serialDev(std::vector<KeyEv>& keys) {
       holdC[slot] = line[1]; holdUntil[slot] = millis() + (line[2] ? atoi(line + 2) : 1500);
       continue;
     }
+    if (!strcmp(line, "CRASH")) {  // dev: print the crash dump kept in flash
+      Serial.printf("[crash] last reset reason=%d\n", (int)esp_reset_reason());
+      static esp_core_dump_summary_t s0;
+      if (esp_core_dump_get_summary(&s0) == ESP_OK) {
+        char r0[120] = ""; esp_core_dump_get_panic_reason(r0, sizeof(r0));
+        Serial.printf("[crash] task=%s pc=0x%08x reason=%s\n[crash] elf=", s0.exc_task, (unsigned)s0.exc_pc, r0);
+        for (int i = 0; i < 8; i++) Serial.printf("%02x", s0.app_elf_sha256[i]);
+        Serial.print(" bt=");
+        for (uint32_t i = 0; i < s0.exc_bt_info.depth && i < 16; i++) Serial.printf("0x%08x ", (unsigned)s0.exc_bt_info.bt[i]);
+        Serial.println();
+      } else Serial.println("[crash] none");
+      continue;
+    }
     if (!strcmp(line, "BENCH")) {  // dev: time the drawing helpers (20 runs each)
       auto T0 = [](const char* n, std::function<void()> f) { uint32_t t = micros(); for (int i = 0; i < 20; i++) f(); Serial.printf("[bench] %s %uus\n", n, (unsigned)((micros() - t) / 20)); };
       extern int bgFast; Serial.printf("[bench] bgFast=%d\n", bgFast);
       T0("background", [] { background(); });
       T0("statusBar", [] { statusBar("HOME", T.cyan); });
-      T0("hintBar", [] { hintBar({{"<>", "MOVE"}, {"OK", "OPEN"}, {"1-9", "JUMP"}, {"A-Z", "SEARCH"}}); });
+      T0("hintBar", [] { hintBar({{"<>", "MOVE"}, {"OK", "OPEN"}, {"0-9", "JUMP"}, {"A-Z", "SEARCH"}}); });
       T0("icon1", [] { drawIcon(10, 40, 0, 1, T.cyan); });
       T0("icon2", [] { drawIcon(10, 40, 0, 2, T.cyan); });
       T0("text1x20", [] { text(10, 40, "HELLO WORLD 1234567", T.white, 1, true); });
@@ -943,7 +1018,7 @@ void loop() {
     }
     if (e.fn && e.code == K_CHAR && tolower(e.ch) == 'l') { lightSleep(); keys.clear(); break; }  // SLEEP, keeps everything
     if (e.fn && e.code == K_CHAR && tolower(e.ch) == 'b') { screenOff = true; M5Cardputer.Display.setBrightness(0); M5Cardputer.Display.sleep(); continue; }
-    if (cfg.click && !cur->wantsAllKeys() && !e.rep) Audio::blip(1400, 8, Audio::W_SQUARE, 0.12f);
+    if (cfg.click && !cur->wantsAllKeys() && !e.rep) keyClick();
     bool handled = false;
     try { handled = cur->key(e); }
     catch (std::bad_alloc&) { char b[40]; snprintf(b, sizeof(b), "OUT OF MEMORY (%uK)", (unsigned)(ESP.getMaxAllocHeap() / 1024)); toast(b, 2500); memLog("oom-key"); handled = true; }
@@ -955,6 +1030,7 @@ void loop() {
   musicTick();
   settingsAutosave();
   timerTick();
+  extern void clockTick(); clockTick();  // alarm
   extern void scoreTick(); scoreTick();
   static uint32_t memT = 0;
   if (millis() - memT > 5000) {  // heartbeat over USB serial (for debugging memory)
@@ -970,10 +1046,10 @@ void loop() {
   try { cur->tick(); } catch (std::bad_alloc&) { toast("OUT OF MEMORY", 2500); }
 
   uint32_t idle = millis() - lastInput;
-  bool busy = (Music::active() && !Music::paused()) || Looper::playing || Looper::counting || cur == appFlash;
+  bool busy = (Music::active() && !Music::paused()) || Looper::playing || Looper::counting || cur == appFlash || cur == appClock;
   if (cfg.sleepMin && !busy && idle > cfg.sleepMin * 60000UL) lightSleep();  // auto sleep: same as Fn+L
   if (!Batt::usb && Batt::pct >= 0 && Batt::mv > 2500 && Batt::mv < 3320 && millis() > 30000) deepSleep();  // protect the battery
-  if (!saver && !screenOff && cfg.dimSec && idle > cfg.dimSec * 1000UL && cur != appMetro && cur != appFlash) {
+  if (!saver && !screenOff && cfg.dimSec && idle > cfg.dimSec * 1000UL && cur != appMetro && cur != appFlash && cur != appClock) {
     saver = true;
     M5Cardputer.Display.setBrightness(std::max(10, cfg.bright / 4));
   }
@@ -1007,5 +1083,13 @@ void loop() {
   if (dt < frame) delay(frame - dt);
 }
 
-String clockString() { return String(); }  // WiFi clock removed (RAM); kept for the status bar API
+String clockString() {  // "HH:MM" once the time was set (CLOCK app), else ""
+  time_t t = time(nullptr);
+  if (t < 1700000000) return String();
+  struct tm tm; localtime_r(&t, &tm);
+  char b[10];
+  if (cfg.h12) snprintf(b, sizeof(b), "%d:%02d%s", (tm.tm_hour + 11) % 12 + 1, tm.tm_min, tm.tm_hour < 12 ? "A" : "P");
+  else snprintf(b, sizeof(b), "%02d:%02d", tm.tm_hour, tm.tm_min);
+  return String(b);
+}
 App* appWifi = nullptr;

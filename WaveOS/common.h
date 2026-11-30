@@ -8,7 +8,7 @@
 #include <type_traits>
 
 #define FW_NAME "WAVE OS"
-#define FW_VER  "1.25"
+#define FW_VER  "1.26"
 
 // ---------------------------------------------------------------- theme
 struct Theme {
@@ -54,7 +54,7 @@ enum IconId { IC_MUSIC, IC_SYNTH, IC_MIDI, IC_IR, IC_TOOLS, IC_NOTES, IC_GAMES, 
               IC_BREAKOUT, IC_FLAPPY, IC_TYPING, IC_RHYTHM, IC_DRUMS, IC_STARFALL, IC_MINES,
               IC_DUEL, IC_ECHO, IC_RUNNER, IC_MAZE, IC_FOUR, IC_TANKS, IC_ROCKS, IC_HOPPER, IC_TIMER, IC_FUN, IC_SUDOKU, IC_WORDS, IC_PET, IC_DOODLE,
               IC_TTT, IC_BUBBLES, IC_ORACLE, IC_WIFI, IC_FLASH, IC_MORSE,
-              IC_LIGHTS, IC_SLIDE, IC_REFLEX, IC_CODE, IC_FIVE, IC_LIFE, IC_METRO, IC_LEVEL, IC_CONV, IC_DECIDE, IC_METER, IC_FILES, IC_COUNT };
+              IC_LIGHTS, IC_SLIDE, IC_REFLEX, IC_CODE, IC_FIVE, IC_LIFE, IC_METRO, IC_LEVEL, IC_CONV, IC_DECIDE, IC_METER, IC_FILES, IC_CLOCK, IC_QR, IC_PONG, IC_LAB, IC_FIREWORKS, IC_SAND, IC_FRACTAL, IC_LAVA, IC_SHAPES, IC_COUNT };
 
 // ---------------------------------------------------------------- input
 enum KeyCode : uint8_t { K_NONE, K_CHAR, K_UP, K_DOWN, K_LEFT, K_RIGHT, K_ENTER, K_BACK, K_ESC, K_TAB };
@@ -124,7 +124,8 @@ extern App *appHome, *appMusic, *appSynth, *appIR, *appTools, *appNotes, *appGam
            *appFun, *appSudoku, *appWords, *appPet, *appDoodle, *appTtt, *appBubbles, *appOracle,
            *appWifi, *appFlash, *appMorse,
            *appLights, *appSlide, *appReflex, *appCode, *appFive, *appLife,
-           *appLevel, *appConvert, *appDecide, *appMeter, *appFiles;
+           *appLevel, *appConvert, *appDecide, *appMeter, *appFiles, *appClock, *appQr, *appPong,
+           *appLab, *appFireworks, *appSand, *appFractal, *appLava, *appShapes;
 
 // ---------------------------------------------------------------- settings
 struct Settings {
@@ -143,7 +144,14 @@ struct Settings {
   uint8_t musicOff = 20;  // screen off after N s idle while music plays (0 = never)
   bool mute = false;      // class mode: Fn+M
   bool bootSound = false; // startup chime
+  uint8_t wall = 0;       // wallpaper: 0 glow, 1 stars, 2 grid, 3 dots, 4 plain
+  uint8_t clickType = 0;  // 0 tick, 1 beep, 2 soft, 3 typewriter (when click is on)
+  bool h12 = false;       // 12-hour clock
+  bool battPct = true;    // battery % in the status bar
+  char userName[13] = ""; // greeting on the home screen
 };
+const char* themeName(int t);
+int themeNext(int t, int dir);   // the order the themes are offered in
 extern Settings cfg;
 void saveSettings();
 void loadSettings();
@@ -171,6 +179,7 @@ String songPath(int idx);
 void playSong(int idx);
 int songIndex(const String& path);    // -1 if not in the music library
 String nowPlayingPath();
+bool playFileOnce(const char* path);   // play any audio file once (not part of the music queue)
 void libEnsureScanned();
 int notesList(std::vector<String>& out);
 void openNote(const String& name);

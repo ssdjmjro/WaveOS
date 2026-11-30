@@ -477,6 +477,8 @@ static void skipLog(const char* why) {
   f.printf("%lus %s\n", (unsigned long)(millis() / 1000), why);
   f.close();
 }
+static bool extPlay = false;  // playFileOnce(): the player holds a file that isn't Ctl::cur
+bool extPlayOff() { bool w = extPlay; extPlay = false; return w; }
 namespace Ctl {
 int cur = -1;
 std::vector<int> source;  // what we are playing from (all songs, a folder, a playlist...)
@@ -538,14 +540,14 @@ void loadSource() {
 }
 void setSource(const std::vector<int>& s, const char* name) { source = s; sourceName = name; buildOrder(); saveSource(); }
 void saveState() {
-  if (!sdOK || cur < 0) return;
+  if (!sdOK || cur < 0 || extPlay) return;
   File f = SD.open("/waveos/music.txt", FILE_WRITE);
   if (!f) return;
   f.printf("%s\n%d\n%d\n%d\n%d\n%d\n", Lib::files[cur].c_str(), (int)Music::pos(), shuffle, repeat, eq, vis);
   f.close();
 }
 void rememberBookmark() {
-  if (cur >= 0 && Music::active() && Music::len() > 600) {
+  if (cur >= 0 && !extPlay && Music::active() && Music::len() > 600) {
     float p = Music::pos();
     Stats::setBookmark(Lib::files[cur], p < Music::len() - 30 ? (uint32_t)p : 0);
   }
@@ -553,6 +555,7 @@ void rememberBookmark() {
 bool play(int idx, float start = -1) {
   if (idx < 0 || idx >= (int)Lib::files.size()) return false;
   rememberBookmark();
+  extPlayOff();
   cur = idx;
   const String& p = Lib::files[idx];
   if (start < 0) start = Stats::bookmark(p);  // long files continue where you stopped
@@ -657,8 +660,21 @@ void musicSaveNow() {  // before sleeping
 }
 static uint32_t shakeT = 0;
 static int shakeN = 0;
+// a file outside the library (a recording): played once, then nothing else starts
+bool playFileOnce(const char* path) {
+  libEnsureScanned();
+  Ctl::rememberBookmark(); Ctl::saveState();
+  if (!Music::open(path, 0)) { toast(Music::error(), 2000); return false; }
+  Music::setSpeed(1); Music::setEQ(0, 0); Music::setGain(1);
+  extPlay = true;
+  return true;
+}
 static int retryCur = -1; static uint32_t retryT = 0;
 void musicTick() {
+  if (extPlay) {
+    if (Music::takeEnded()) { extPlay = false; Music::pause(true); }
+    return;
+  }
   if (Music::takeEnded()) {
     // a song that stops well before its end is a read error (a loose SD card while walking, a damaged
     // file): carry on from the same spot once instead of jumping to another song

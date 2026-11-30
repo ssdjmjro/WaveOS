@@ -104,7 +104,8 @@ struct FilesApp : App {
     if (isAudio(e.name.c_str())) {
       int i = songIndex(p);
       if (i >= 0) { playSong(i); return; }
-      toast("NOT IN THE MUSIC LIBRARY (ONLY /MUSIC)", 1500); return;
+      if (playFileOnce(p.c_str())) toast("PLAYING", 800);
+      return;
     }
     if (p.startsWith("/notes/") && (p.endsWith(".md") || p.endsWith(".txt"))) { openNote(e.name); return; }
     if (isText(e.name.c_str()) || e.size < 4096) { view(p, e.name); return; }
