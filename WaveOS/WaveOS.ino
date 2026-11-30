@@ -11,6 +11,10 @@
 #include <esp_system.h>
 #include <esp_core_dump.h>
 #include <driver/gpio.h>
+#include <esp_task_wdt.h>
+extern TaskHandle_t loopTaskHandle;
+extern bool loopTaskWDTEnabled;
+void wdtFeed() { if (loopTaskWDTEnabled && xTaskGetCurrentTaskHandle() == loopTaskHandle) esp_task_wdt_reset(); }
 #include <new>
 
 SET_LOOP_TASK_STACK_SIZE(12 * 1024);
@@ -443,7 +447,8 @@ struct SettingsApp : App {
     if (sel == ABOUT) {
       char info[64];
       cv.fillRect(6, 98, 228, 23, T.panel);
-      uint64_t total = sdOK ? SD.totalBytes() / (1024 * 1024) : 0, used = sdOK ? SD.usedBytes() / (1024 * 1024) : 0;
+      static uint64_t total = 0, used = 0; static uint32_t sdT = 0;
+      if (sdOK && (!sdT || millis() - sdT > 10000)) { sdT = millis(); total = SD.totalBytes() / (1024 * 1024); used = SD.usedBytes() / (1024 * 1024); }  // slow on big cards: not every frame
       snprintf(info, sizeof(info), "SD %u/%uMB HEAP %uK/%uK %dMHZ", (unsigned)used, (unsigned)total, (unsigned)(ESP.getFreeHeap() / 1024),
                (unsigned)(ESP.getMaxAllocHeap() / 1024), getCpuFrequencyMhz());
       text(12, 100, info, T.dim, 1, false);
@@ -597,6 +602,7 @@ static void pushFrame();
 static bool swallowKeys = false;
 bool keysLocked = false;  // after waking: ignore keys until all are released
 static void lightSleep() {
+  disableLoopWDT();  // asleep for hours on purpose
   auto& D = M5Cardputer.Display;
   bool adv = M5.getBoard() == m5::board_t::board_M5CardputerADV;
   cv.fillSprite(T.bg0);
@@ -647,6 +653,7 @@ static void lightSleep() {
   pushFrame(); D.waitDisplay();
   for (int i = 1; i <= 8; i++) { D.setBrightness(cfg.bright * i / 8); delay(15); }
   Serial.println("[waveos] woke up");
+  enableLoopWDT();
 }
 
 // ------------------------------------------------------------------ volume overlay + power management
@@ -749,6 +756,12 @@ void setup() {
   }
   Audio::begin();
   Audio::setVolume(cfg.mute ? 0 : cfg.volume);
+  {  // a stuck main loop restarts the Cardputer after 15 s (and logs where) instead of freezing it forever
+    esp_task_wdt_config_t wc = {};
+    wc.timeout_ms = 15000; wc.idle_core_mask = 1; wc.trigger_panic = true;
+    esp_task_wdt_reconfigure(&wc);
+    enableLoopWDT();
+  }
 
   savedCfg = cfg;
   appHome = new HomeApp();
@@ -869,6 +882,16 @@ static void serialDev(std::vector<KeyEv>& keys) {
       int slot = holdN < 4 ? holdN++ : 0;
       for (int i = 0; i < holdN; i++) if (millis() >= holdUntil[i]) { slot = i; break; }
       holdC[slot] = line[1]; holdUntil[slot] = millis() + (line[2] ? atoi(line + 2) : 1500);
+      continue;
+    }
+    if (!strcmp(line, "CRASHLOG")) {  // dev: print /waveos/crash.txt (the last 4 KB)
+      File f = sdOK ? SD.open("/waveos/crash.txt") : File();
+      if (!f) { Serial.println("[crashlog] none"); continue; }
+      if (f.size() > 4096) f.seek(f.size() - 4096);
+      Serial.println("[crashlog] begin");
+      while (f.available()) Serial.write(f.read());
+      f.close();
+      Serial.println("\n[crashlog] end");
       continue;
     }
     if (!strcmp(line, "CRASH")) {  // dev: print the crash dump kept in flash

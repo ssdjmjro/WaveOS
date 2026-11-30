@@ -78,6 +78,7 @@ static void scanDir(const String& path, int depth) {
   while (files.size() < 1500) {
     bool isDir = false;
     String full = d.getNextFileName(&isDir);  // reads the directory only - no file is opened (much faster)
+    wdtFeed();  // big folders: keep the loop watchdog happy
     if (!full.length()) break;
     String n = full.substring(full.lastIndexOf('/') + 1);
     if (n.startsWith(".")) continue;
@@ -629,7 +630,7 @@ void libScanStart() {
 void libEnsureScanned() {
   static bool ready = false;
   if (ready) return;
-  if (scanTask == 1) while (scanTask != 2) delay(5);  // still scanning: wait for it
+  if (scanTask == 1) while (scanTask != 2) { delay(5); wdtFeed(); }  // still scanning: wait for it
   else if (scanTask == 0) { Lib::scan(); Lib::loadFavs(); Stats::load(); }
   ready = true;
   memLog("scan");

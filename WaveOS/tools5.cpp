@@ -140,6 +140,7 @@ struct FilesApp : App {
       if (f.isDirectory() && depth < 8) { String c = f.path(); f.close(); n += countTree(c, depth + 1); }
       else f.close();
       if (n > 5000) break;
+      if ((n & 63) == 0) wdtFeed();
     }
     d.close();
     return n;
@@ -154,7 +155,7 @@ struct FilesApp : App {
     bool ok = true;
     for (size_t i = 0; i < kids.size(); i++) {
       ok &= kdir[i] ? (depth < 8 && removeTree(kids[i], depth + 1)) : SD.remove(kids[i]);
-      yield();
+      yield(); wdtFeed();
     }
     return SD.rmdir(p) && ok;
   }

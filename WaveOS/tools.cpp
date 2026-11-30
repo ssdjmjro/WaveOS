@@ -40,7 +40,7 @@ static double primary(P& p) {
       while (k < L && tolower((unsigned char)p.s[p.i + k]) == nm[k]) k++;
       if (k == L && L > best) { best = L; strcpy(id, nm); }
     }
-    if (!best) { p.fail(); return NAN; }
+    if (!best) { p.fail(); p.i++; return NAN; }  // unknown letter: skip it (not skipping it looped forever)
     p.i += best;
     if (!strcmp(id, "x")) v = p.x;
     else if (!strcmp(id, "y")) v = p.y;
@@ -104,7 +104,7 @@ static double term(P& p) {
     if (c == '*') { p.i++; v *= unary(p); }
     else if (c == '/') { p.i++; v /= unary(p); }
     else if (c == '%') { p.i++; v = fmod(v, unary(p)); }
-    else if (c == '(' || isalpha((unsigned char)c) || (c == '|' && !p.absDepth) || isdigit((unsigned char)c)) { v *= unary(p); }  // implicit: 2x, 3(x+1), x2
+    else if (p.ok && (c == '(' || isalpha((unsigned char)c) || (c == '|' && !p.absDepth) || isdigit((unsigned char)c))) { v *= unary(p); }  // implicit: 2x, 3(x+1), x2
     // (inside |...| a '|' closes it instead of starting a new one: |x-1|+|x+1| used to break)
     else break;
   }
@@ -265,6 +265,7 @@ struct GraphApp : App {
   GraphApp() { name = "GRAPH"; fx[0].set("y=sin(x)"); fx[1].set(""); }
   bool wantsAllKeys() override { return editing >= 0; }
   bool ownsPlusMinus() override { return true; }  // zoom
+  void leave() override { for (auto& b : bits) { free(b); b = nullptr; } dirty = true; }
   double px2x(int px) { return xmin + (xmax - xmin) * px / (GW - 1); }
   double py2y(int py) { return ymax - (ymax - ymin) * (py - GY) / (GH - 1); }
   int y2py(double y) {  // clamped: huge values (1/x near 0) used to overflow the int and draw garbage

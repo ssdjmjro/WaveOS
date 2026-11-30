@@ -102,7 +102,7 @@ struct SandApp : App {
   uint32_t frame = 0;
   SandApp() { name = "SAND"; }
   void enter() override { if (!g) { g = (uint8_t*)calloc(W * H, 1); for (int x = 0; x < W; x++) g[(H - 1) * W + x] = STONE; } }
-  void leave() override {}
+  void leave() override { free(g); g = nullptr; }  // 6.5 KB back for music
   bool wantsAllKeys() override { return false; }
   uint8_t& at(int x, int y) { return g[y * W + x]; }
   bool in(int x, int y) { return x >= 0 && x < W && y >= 0 && y < H; }

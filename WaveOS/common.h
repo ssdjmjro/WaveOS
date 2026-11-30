@@ -68,6 +68,7 @@ struct KeyEv {
   bool is(char c) const { return code == K_CHAR && !fn && (ch == c || ch == (c ^ 0x20)); }
 };
 std::vector<KeyEv> pollKeys();
+void wdtFeed();                       // long loops in the main task: "still alive" for the 15 s watchdog
 void kbReset();                       // forget all held keys (after the keyboard queue was emptied)
 extern bool keysLocked;               // Fn+C: everything but volume is ignored
 extern std::vector<char> heldKeys;  // un-shifted values of held non-modifier keys

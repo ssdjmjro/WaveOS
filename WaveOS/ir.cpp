@@ -377,6 +377,7 @@ static void listIrDir(const String& dir) {
   for (;;) {
     bool isDir = false;
     String n = d.getNextFileName(&isDir);   // name only: much faster than opening every entry
+    wdtFeed();  // big folders: keep the loop watchdog happy
     if (!n.length()) break;
     int sl = n.lastIndexOf('/'); if (sl >= 0) n = n.substring(sl + 1);
     if (n.startsWith(".")) continue;
@@ -546,6 +547,7 @@ static void scanCollect(const String& dir, const String& rel, int depth) {
   while (scanList.size() < 500) {
     bool isDir = false;
     String n = d.getNextFileName(&isDir);   // name only: much faster than opening every entry
+    wdtFeed();  // big folders: keep the loop watchdog happy
     if (!n.length()) break;
     int sl = n.lastIndexOf('/'); if (sl >= 0) n = n.substring(sl + 1);
     if (n.startsWith(".")) continue;
@@ -638,6 +640,7 @@ static void ixStep() {
     }
     bool dir = false;
     String n = ixDir.getNextFileName(&dir);
+    wdtFeed();  // big folders: keep the loop watchdog happy
     String rel = ixStack.back().substring(1);
     if (!n.length()) { ixDir.close(); ixStack.pop_back(); continue; }
     int sl = n.lastIndexOf('/'); if (sl >= 0) n = n.substring(sl + 1);
