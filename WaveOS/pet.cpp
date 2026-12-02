@@ -3,6 +3,7 @@
 //   B throw the ball (it fetches)                     P  CATCH mini game (earns coins + fun)
 //   C clean (poops appear over time)   S sleep / wake   M medicine when it's sick
 //   H buy / change hats with coins     N name it        < >  walk it      shake: it gets dizzy
+//   V talk to it: the microphone listens and it reacts to your voice (WAVE OS 2)
 // Saved in /waveos/pet.txt (older saves still load).
 #include "common.h"
 #include "audio.h"
@@ -25,6 +26,7 @@ struct PetApp : App {
   String say; uint32_t sayT = 0, sayDur = 0;
   uint32_t lastT = 0, lastSave = 0, eatT = 0, wanderT = 0, dizzyT = 0, petT = 0, cleanT = 0, hungerZeroT = 0, cureT = 0;
   int petBurst = 0;
+  bool listening = false; uint32_t talkT0 = 0, heardT = 0, replyT = 0; int talkReplies = 0;
   // ---- catch game
   bool game = false; uint32_t gameT0 = 0, spawnT = 0; int score = 0, gameOverShown = 0;
   struct Drop { float x, y, v; int kind; };      // 0 treat, 1 gold, 2 rotten
@@ -64,7 +66,7 @@ struct PetApp : App {
     lastT = millis(); help = false;
     talkSay(mood() == 0 ? "I MISSED YOU..." : "HI! IT'S ME, " + petName + "!", 1800);
   }
-  void leave() override { game = false; save(); }
+  void leave() override { game = false; if (listening) { listening = false; Mic::stop(); } save(); }
 
   // ------------------------------------------------------------------ helpers
   int mood() { float m = (food + fun + energy + clean) / 4; if (sick) m -= 25; return m > 70 ? 2 : m > 40 ? 1 : 0; }
@@ -88,6 +90,22 @@ struct PetApp : App {
     static float ageAcc = 0;
     ageAcc += dt; if (ageAcc >= 1) { ageMin += (int)ageAcc; ageAcc -= (int)ageAcc; }
     if (sleeping) { add(energy, 12 * dt); add(food, -1 * dt); if (energy >= 100) { sleeping = false; talkSay("GOOD MORNING!"); } }
+    if (listening && Mic::active()) {  // it hears you
+      float l = Mic::level();
+      if (l > -38) { if (!talkT0) talkT0 = now; heardT = now; }
+      else if (now - heardT > 500) talkT0 = 0;
+      if (sleeping && l > -18) { sleeping = false; add(energy, -5); talkSay("HUH?! WHO'S THERE?", 1500); }
+      else if (!sleeping && talkT0 && now - talkT0 > 600 && now - replyT > 2200) {
+        replyT = now;
+        add(love, 2); add(fun, 3);
+        Trophy::unlock("TALK TO ME");
+        heartsAt(x, FLOOR - 30, l > -20 ? 1 : 2);
+        static const char* R[] = {"I HEAR YOU!", "TELL ME MORE!", "REALLY?!", "HEHE", "YOU SOUND NICE", "OOOH!", "?!", "I LIKE YOUR VOICE"};
+        talkSay(l > -12 ? "TOO LOUD! >_<" : R[(talkReplies++) % 8], 1900);
+        Serial.printf("[pet] heard you (%.0f dBFS)\n", l);
+        face = 1;
+      }
+    }
     else {
       add(food, -3 * dt); add(fun, -4 * dt); add(energy, -2.5f * dt); add(clean, -(2 + poops * 2) * dt); add(love, -0.3f * dt);
       poopAcc += dt;
@@ -114,6 +132,7 @@ struct PetApp : App {
       if (fabsf(ballVY) < 20 && ballY >= FLOOR - 4) tx = ballX;
       if (fabsf(x - ballX) < 7 && ballY > FLOOR - 14) { carrying = true; tx = 64; }
     }
+    if (love >= 99.5f) Trophy::unlock("BEST FRIENDS");
     if (carrying && fabsf(x - 64) < 3) { carrying = false; ballX = -1; add(fun, 10); add(energy, -3); add(love, 2); heartsAt(x, FLOOR - 30, 2); talkSay("AGAIN! (B)", 1200); }
     // wander
     if (!sleeping && apX < 0 && ballX < 0 && now - wanderT > 3000 + (uint32_t)random(4000)) { wanderT = now; if (random(3)) tx = ROOM_L + 14 + random(ROOM_R - ROOM_L - 28); }
@@ -218,6 +237,12 @@ struct PetApp : App {
         return true;
       case 'h': nextHat(); return true;
       case 'n': naming = true; nameIn = ""; return true;
+      case 'v':
+        listening = !listening;
+        if (listening && !Mic::start(16000)) { listening = false; talkSay("I CAN'T HEAR (NO MIC)", 1400); return true; }
+        if (!listening) Mic::stop();
+        talkSay(listening ? "I'M LISTENING... TALK TO ME!" : "BYE BYE!", 1400);
+        return true;
     }
     return false;
   }
@@ -339,6 +364,7 @@ struct PetApp : App {
     if (ballX >= 0 && !carrying) { cv.fillCircle((int)ballX, (int)ballY, 3, T.red); cv.drawPixel((int)ballX - 1, (int)ballY - 1, T.white); }
     float bob = sleeping ? 0 : sinf(millis() / 300.f) * 1.5f;
     drawPet((int)x, FLOOR, bob);
+    if (listening) { cv.fillRoundRect(ROOM_L, 16, 60, 10, 3, T.red); text(ROOM_L + 4, 18, "LISTENING", T.white, 1, false); for (int i = 0; i < 4; i++) { int h = (int)constrain((Mic::level() + 50 - i * 8) / 4.f, 0.f, 6.f); cv.fillRect(ROOM_L + 64 + i * 3, 25 - h, 2, h, T.red); } }
     for (auto& h : hearts) {
       if (millis() < h.t) continue;
       float a = (millis() - h.t) / 1400.f;
@@ -370,7 +396,7 @@ struct PetApp : App {
     }
     if (help)
       helpOverlay("PIXEL PET", {"F  FEED (AN APPLE DROPS)", "OK SPC  PET IT", "B  THROW THE BALL", "P  CATCH GAME: COINS + FUN",
-                                "C  CLEAN UP THE POOP", "S  SLEEP / WAKE", "M  MEDICINE WHEN SICK", "H  HATS (BUY WITH COINS)", "N  NAME IT", "< >  WALK IT", "SHAKE  IT GETS DIZZY"});
+                                "C  CLEAN UP THE POOP", "S  SLEEP / WAKE", "M  MEDICINE WHEN SICK", "H  HATS (BUY WITH COINS)", "N  NAME IT", "V  TALK TO IT (MICROPHONE)", "< >  WALK IT", "SHAKE  IT GETS DIZZY"});
   }
 };
 

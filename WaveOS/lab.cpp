@@ -38,6 +38,7 @@ struct FireworksApp : App {
     if (ps.size() > 380) return;
     ps.push_back({x, 125, (float)random(-20, 20), -(float)(150 + random(60)), hsv(hue, 0.8f, 1), 0, (int16_t)(700 + random(400)), 1});
     launched++;
+    if (launched >= 100) Trophy::unlock("PYROTECHNIC");
     Audio::blip(300 + random(200), 40, Audio::W_TRI, 0.12f);
   }
   void burst(const P& r) {

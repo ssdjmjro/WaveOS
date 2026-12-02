@@ -74,7 +74,7 @@ struct SudokuApp : App {
       grid[cur] = e.ch - '0';
       bool done = true;  // any valid filled grid counts (puzzles can have more than one answer)
       for (int i = 0; i < 81 && done; i++) if (!grid[i] || clash(i)) done = false;
-      if (done) { won = true; tEnd = millis(); int s = (tEnd - t0) / 1000; if (!best || s < best) { best = s; saveScore("sudoku", best); } Audio::blip(1320, 200, Audio::W_SQUARE, 0.3f); }
+      if (done) { won = true; tEnd = millis(); Trophy::unlock("NUMBER WIZARD"); Fx::burst(60, 70, T.green, 40, 90, 1); int s = (tEnd - t0) / 1000; if (!best || s < best) { best = s; saveScore("sudoku", best); } Audio::blip(1320, 200, Audio::W_SQUARE, 0.3f); }
       return true;
     }
     if ((e.code == K_BACK || (e.code == K_CHAR && e.ch == '0')) && !given[cur]) { grid[cur] = 0; return true; }
@@ -222,6 +222,7 @@ struct DoodleApp : App {
     do { snprintf(p, sizeof(p), "/doodles/doodle%02d.bmp", n++); } while (SD.exists(p) && n < 100);
     File f = SD.open(p, FILE_WRITE);
     if (!f) return;
+    Trophy::unlock("ARTIST");
     const int S = 4, W = CW * S, H = CH * S, rowB = W * 3;
     uint8_t h[54] = {'B', 'M'};
     auto p32 = [&](int o, uint32_t v) { h[o] = v; h[o + 1] = v >> 8; h[o + 2] = v >> 16; h[o + 3] = v >> 24; };

@@ -18,6 +18,8 @@ if os.environ.get("NOBOOT") is None: wait_boot()
 time.sleep(0.5)
 for c in script.split():
     if c.startswith('wait:'): time.sleep(float(c[5:])); continue
+    if c == 'KSPC': c = 'K '                       # space can't be written in the script itself
+    elif c.startswith('HSPC'): c = 'H ' + c[4:]    # hold space for N ms
     if c.startswith('shot:'):
         data = None
         for attempt in range(4):

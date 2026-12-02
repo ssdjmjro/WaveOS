@@ -20,6 +20,8 @@ static void over3(int cx, const char* t, const char* sub, uint16_t c) {
 
 // ===================================================================== STARFALL (2x pixel sprites, power-ups, boss waves)
 struct StarfallApp : App {
+  bool isGame() override { return true; }
+  void restart() override { reset(); }
   float sx = 120;
   struct B { float x, y, vx; bool enemy; };
   struct En { float x, y, vx; int hp, type; };  // type 0 grunt, 1 tough, 2 boss
@@ -98,6 +100,8 @@ struct StarfallApp : App {
             boom(b.x, b.y, T.yel, 3);
             if (--en.hp <= 0) {
               score += en.type == 2 ? 500 : en.type ? 50 : 10;
+              if (en.type == 2) { Fx::shake(5, 400); Fx::flash(T.yel, 150); Fx::ring(en.x, en.y, T.red); Fx::text(en.x, en.y, "+500", T.yel, true); }
+              else if (en.type) Fx::text(en.x, en.y, "+50", T.pink);
               boom(en.x, en.y, en.type == 2 ? T.red : en.type ? T.pink : T.cyan, en.type == 2 ? 60 : 16);
               if (en.type == 2 || random(8) == 0) caps.push_back({en.x, en.y, (int)random(3)});
               enemies.erase(enemies.begin() + j);
@@ -109,7 +113,7 @@ struct StarfallApp : App {
         dead = true;
         if (shield) { shield = 0; boom(sx, 108, T.cyan, 12); Audio::blip(900, 80, Audio::W_TRI); }
         else {
-          lives--; hurtT = millis(); boom(sx, 108, T.red, 30);
+          lives--; hurtT = millis(); boom(sx, 108, T.red, 30); Fx::shake(4, 300); Fx::flash(T.red);
           Audio::blip(90, 300, Audio::W_SAW, 0.5f);
           if (lives <= 0) die();
         }
@@ -172,6 +176,8 @@ struct StarfallApp : App {
 
 // ===================================================================== MINES
 struct MinesApp : App {
+  bool isGame() override { return true; }
+  void restart() override { reset(); }
   static constexpr int GW = 16, GH = 9, CS = 12, OX = 24, OY = 14;
   uint8_t mine[GH][GW], open_[GH][GW], flag[GH][GW];
   int cx = 8, cy = 4, level = 1, best = 0, boomX = -1, boomY = -1;
@@ -343,6 +349,8 @@ struct MinesApp : App {
 
 // ===================================================================== DUEL
 struct DuelApp : App {
+  bool isGame() override { return true; }
+  void restart() override { reset(); }
   float py = 67, cy = 67, bx = 120, by = 67, vx = 2, vy = 1;
   int ps = 0, cs = 0, diff = 1;
   bool serve = true, over = false;
@@ -396,6 +404,7 @@ struct DuelApp : App {
 
 // ===================================================================== ECHO (memory)
 struct EchoApp : App {
+  bool isGame() override { return true; }
   std::vector<uint8_t> seq;
   int pos = 0, best = 0, showIdx = -1;
   bool showing = false, over = false;
@@ -453,6 +462,8 @@ struct EchoApp : App {
 
 // ===================================================================== RUNNER (coins, double jump, power-ups, day/night)
 struct RunnerApp : App {
+  bool isGame() override { return true; }
+  void restart() override { reset(); }
   float y = 0, vy = 0, speed = 2.8f, dist = 0;
   int jumps = 0, coins = 0, best = 0, combo = 0, shield = 0, magnet = 0;
   bool duck = false, over = false, started = false;
@@ -513,6 +524,7 @@ struct RunnerApp : App {
       if (hit) {
         if (shield) { shield = 0; obs.erase(obs.begin() + i); i--; flashT = millis(); Audio::blip(1200, 100, Audio::W_TRI); continue; }
         over = true; Audio::blip(100, 300, Audio::W_NOISE, 0.5f);
+        Fx::shake(4, 350); Fx::burst((int)px + 4, (int)pyb, T.cyan, 18, 70, 1);
         if (score() > best) { best = score(); saveScore("runner", best); }
         return;
       }

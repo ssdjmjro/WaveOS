@@ -29,6 +29,8 @@ static void overPanel(int cx, const char* t, const char* sub, uint16_t c) {
 
 // ===================================================================== BLOCKS
 struct BlocksApp : App {
+  bool isGame() override { return true; }
+  void restart() override { reset(); }
   static constexpr int BW = 10, BH = 20, CS = 5, GX = 60, GY = 14;
   uint8_t g[BH][BW];
   int px, py, rot, piece, nextP, score = 0, lines = 0, level = 1, best = 0;
@@ -96,6 +98,9 @@ struct BlocksApp : App {
     lines += cleared;
     level = 1 + lines / 10;
     if (cleared) {
+      Fx::shake(cleared == 4 ? 5 : 1.5f + cleared, 220);
+      if (cleared == 4) Fx::flash(T.yel, 200);
+      { char b[16]; snprintf(b, sizeof(b), "+%d", pts[cleared] * level); Fx::text(60, 60, b, T.yel, cleared == 4); }
       Audio::blip(cleared == 4 ? 1320 : 660 + cleared * 160, cleared == 4 ? 220 : 90, Audio::W_SQUARE);
       if (cleared == 4) toast("FOUR LINES!", 900); else if (combo > 1) { char b[16]; snprintf(b, sizeof(b), "COMBO x%d", combo); toast(b, 700); }
     } else Audio::blip(220, 20, Audio::W_TRI, 0.3f);
@@ -184,6 +189,8 @@ const uint16_t BlocksApp::SH[7][4] = {
 
 // ===================================================================== BREAKOUT
 struct BreakoutApp : App {
+  bool isGame() override { return true; }
+  void restart() override { reset(); }
   float bx, by, vx, vy, padX = 120;
   int padW = 30, lives = 3, score = 0, best = 0, level = 1;
   uint8_t bricks[6][12];
@@ -224,12 +231,14 @@ struct BreakoutApp : App {
       }
       if (by > 124) {
         lives--; Audio::blip(150, 250, Audio::W_SAW);
+        Fx::shake(4, 300); Fx::flash(T.red);
         if (lives <= 0) { over = true; if (score > best) { best = score; saveScore("breakout", best); } }
         serve(); return;
       }
       int c = ((int)bx - 6) / 19, r = ((int)by - 22) / 7;
       if (r >= 0 && r < 6 && c >= 0 && c < 12 && bricks[r][c]) {
         bricks[r][c]--;
+        if (!bricks[r][c]) Fx::burst(6 + c * 19 + 9, 22 + r * 7 + 3, gradc(r / 6.f), 8, 55, 1);
         vy = -vy;
         score += 10 * (6 - r);
         Audio::blip(500 + (6 - r) * 120, 30, Audio::W_SQUARE, 0.35f);
@@ -266,6 +275,8 @@ struct BreakoutApp : App {
 
 // ===================================================================== FLAPPY
 struct FlappyApp : App {
+  bool isGame() override { return true; }
+  void restart() override { reset(); }
   float y = 60, v = 0;
   struct Pipe { float x; int gap; bool scored; };
   Pipe pipes[3];
@@ -297,7 +308,7 @@ struct FlappyApp : App {
       if (p.x < 46 && p.x + 18 > 34 && (y - 4 < p.gap - 18 || y + 4 > p.gap + 18)) over = true;
     }
     if (y > 120 || y < 12) over = true;
-    if (over) { Audio::blip(160, 300, Audio::W_SAW); if (score > best) { best = score; saveScore("flappy", best); } }
+    if (over) { Audio::blip(160, 300, Audio::W_SAW); Fx::shake(4, 300); Fx::burst(40, (int)y, T.yel, 20, 70, 1); if (score > best) { best = score; saveScore("flappy", best); } }
   }
   void draw() override {
     background();
@@ -330,6 +341,8 @@ struct FlappyApp : App {
 
 // ===================================================================== TYPING
 struct TypingApp : App {
+  bool isGame() override { return true; }
+  void restart() override { reset(); }
   static constexpr int NW = 64;
   const char* words[NW] = {"wave", "synth", "cardputer", "pixel", "music", "guitar", "riff", "chord", "loop", "neon", "bass", "drum", "tempo",
                            "solder", "resistor", "voltage", "ohm", "laser", "remote", "signal", "noise", "filter", "delay", "volume", "track",
@@ -356,6 +369,7 @@ struct TypingApp : App {
     for (size_t i = 0; i < live.size(); i++)
       if (live[i].s == typed) {
         score += typed.length() * 10; chars += typed.length() + 1;
+        Fx::burst((int)live[i].x + 10, (int)live[i].y + 4, T.cyan, 12, 60);
         live.erase(live.begin() + i); typed = "";
         Audio::blip(1000 + score % 500, 40, Audio::W_SQUARE, 0.3f);
         return true;
@@ -409,6 +423,7 @@ struct TypingApp : App {
 
 // ===================================================================== RHYTHM
 struct RhythmApp : App {
+  bool isGame() override { return true; }
   static constexpr int LANES = 4;
   const char keys[LANES] = {'d', 'f', 'j', 'k'};
   struct N { float beat; int lane; bool hit, missed; };

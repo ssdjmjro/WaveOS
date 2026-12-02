@@ -8,7 +8,7 @@
 #include <type_traits>
 
 #define FW_NAME "WAVE OS"
-#define FW_VER  "1.26"
+#define FW_VER  "2.0.0"
 
 // ---------------------------------------------------------------- theme
 struct Theme {
@@ -54,7 +54,9 @@ enum IconId { IC_MUSIC, IC_SYNTH, IC_MIDI, IC_IR, IC_TOOLS, IC_NOTES, IC_GAMES, 
               IC_BREAKOUT, IC_FLAPPY, IC_TYPING, IC_RHYTHM, IC_DRUMS, IC_STARFALL, IC_MINES,
               IC_DUEL, IC_ECHO, IC_RUNNER, IC_MAZE, IC_FOUR, IC_TANKS, IC_ROCKS, IC_HOPPER, IC_TIMER, IC_FUN, IC_SUDOKU, IC_WORDS, IC_PET, IC_DOODLE,
               IC_TTT, IC_BUBBLES, IC_ORACLE, IC_WIFI, IC_FLASH, IC_MORSE,
-              IC_LIGHTS, IC_SLIDE, IC_REFLEX, IC_CODE, IC_FIVE, IC_LIFE, IC_METRO, IC_LEVEL, IC_CONV, IC_DECIDE, IC_METER, IC_FILES, IC_CLOCK, IC_QR, IC_PONG, IC_LAB, IC_FIREWORKS, IC_SAND, IC_FRACTAL, IC_LAVA, IC_SHAPES, IC_COUNT };
+              IC_LIGHTS, IC_SLIDE, IC_REFLEX, IC_CODE, IC_FIVE, IC_LIFE, IC_METRO, IC_LEVEL, IC_CONV, IC_DECIDE, IC_METER, IC_FILES, IC_CLOCK, IC_QR, IC_PONG, IC_LAB, IC_FIREWORKS, IC_SAND, IC_FRACTAL, IC_LAVA, IC_SHAPES,
+              IC_MIC, IC_REC, IC_TUNER, IC_DBMETER, IC_VOICEFX,
+              IC_JUMPER, IC_SKYACE, IC_NITRO, IC_GEMS, IC_AQUA, IC_DAILY, IC_TROPHY, IC_GALAXY, IC_PENDULUM, IC_VISUAL, IC_COUNT };
 
 // ---------------------------------------------------------------- input
 enum KeyCode : uint8_t { K_NONE, K_CHAR, K_UP, K_DOWN, K_LEFT, K_RIGHT, K_ENTER, K_BACK, K_ESC, K_TAB };
@@ -108,6 +110,8 @@ struct App {
   virtual bool key(const KeyEv&) { return false; }  // true = handled
   virtual void tick() {}
   virtual void draw() = 0;
+  virtual bool isGame() { return false; }           // true = ESC opens the pause menu (RESUME / RESTART / QUIT)
+  virtual void restart() { leave(); enter(); }      // pause menu RESTART
   virtual bool wantsAllKeys() { return false; }     // true = no key click
   virtual bool ownsPlusMinus() { return wantsAllKeys(); }  // false = - and = change the volume
   virtual ~App() {}
@@ -126,7 +130,9 @@ extern App *appHome, *appMusic, *appSynth, *appIR, *appTools, *appNotes, *appGam
            *appWifi, *appFlash, *appMorse,
            *appLights, *appSlide, *appReflex, *appCode, *appFive, *appLife,
            *appLevel, *appConvert, *appDecide, *appMeter, *appFiles, *appClock, *appQr, *appPong,
-           *appLab, *appFireworks, *appSand, *appFractal, *appLava, *appShapes;
+           *appLab, *appFireworks, *appSand, *appFractal, *appLava, *appShapes,
+           *appMic, *appRecorder, *appTuner, *appSoundMeter, *appVoiceFx, *appTrophies,
+           *appJumper, *appSkyAce, *appNitro, *appGems, *appAquarium, *appDaily, *appGalaxy, *appPendulum, *appVisualizer;
 
 // ---------------------------------------------------------------- settings
 struct Settings {
@@ -150,12 +156,53 @@ struct Settings {
   bool h12 = false;       // 12-hour clock
   bool battPct = true;    // battery % in the status bar
   char userName[13] = ""; // greeting on the home screen
+  uint8_t micGain = 2;    // 0..4 = x4 x8 x16 x32 x64
 };
 const char* themeName(int t);
 int themeNext(int t, int dir);   // the order the themes are offered in
 extern Settings cfg;
 void saveSettings();
 void loadSettings();
+
+// ---------------------------------------------------------------- effects (fx.cpp): drawn on top of every app
+namespace Fx {
+void burst(int x, int y, uint16_t color, int n = 16, float speed = 70, int kind = 0);  // kind 0 sparks, 1 chunks
+void ring(int x, int y, uint16_t color);                 // expanding shock ring
+void text(int x, int y, const char* s, uint16_t color, bool big = false);  // "+100" floating up
+void shake(float amp = 3, uint32_t ms = 250);
+void flash(uint16_t color, uint32_t ms = 120);
+void clear();
+void draw();
+}
+// ---------------------------------------------------------------- trophies + play stats (trophy.cpp)
+namespace Trophy {
+void unlock(const char* name);
+void score(const char* key, int value);  // best scores unlock score trophies
+void opened(const char* app);
+void songPlayed();
+void tick();
+void flush();
+int count();
+int total();
+}
+
+// ---------------------------------------------------------------- microphone (mic.cpp)
+// The codec has one I2S port: while the mic runs, the speaker is off and music pauses.
+namespace Mic {
+bool start(uint32_t sampleRate = 16000);
+void stop();
+bool active();
+uint32_t sampleRate();
+const char* error();
+float level();                         // loudness of the last 32 ms, dBFS (-90 .. 0)
+float peak();                          // slowly falling peak, dBFS
+size_t available();
+size_t read(int16_t* out, size_t n);   // oldest unread samples
+size_t latest(int16_t* out, size_t n); // newest n samples, not consumed
+void skipToNow();
+void releaseDataPin();                 // GPIO46 back to an input (M5Unified 0.3.0 leaves it driven high)
+void applyGain();
+}
 
 // ---------------------------------------------------------------- util
 String fmtTime(uint32_t sec);

@@ -20,6 +20,7 @@ static void over4(int cx, const char* t, const char* sub, uint16_t c) {
 
 // ===================================================================== MAZE
 struct MazeApp : App {
+  bool isGame() override { return true; }
   static constexpr int W = 23, H = 11, CS = 10, OX = 5, OY = 14;
   uint8_t m[H][W];  // 1 = wall
   int px, py, ex, ey, level = 1, best = 0;
@@ -78,6 +79,8 @@ struct MazeApp : App {
 
 // ===================================================================== FOUR (four in a row vs CPU)
 struct FourApp : App {
+  bool isGame() override { return true; }
+  void restart() override { reset(); }
   int8_t b[6][7];  // 0 empty, 1 you, 2 cpu
   int col = 3, wins = 0, losses = 0;
   int state = 0;  // 0 your turn, 1 cpu thinking, 2 win, 3 lose, 4 draw
@@ -199,6 +202,8 @@ struct FourApp : App {
 
 // ===================================================================== TANKS (artillery vs CPU)
 struct TanksApp : App {
+  bool isGame() override { return true; }
+  void restart() override { reset(); }
   int ground[240];
   float ang[2] = {45, 135}, pow_[2] = {60, 60};
   int hp[2] = {3, 3}, tx[2], turn = 0, wins = 0;
@@ -249,6 +254,7 @@ struct TanksApp : App {
     ang[1] = bestA + random(-6, 7); pow_[1] = bestP + random(-6, 7);
   }
   void explode(int cx, int cy) {
+    Fx::shake(4, 300); Fx::ring(cx, cy, T.yel);
     for (int x = cx - 10; x <= cx + 10; x++) {
       if (x < 0 || x >= 240) continue;
       int dy = (int)sqrtf(std::max(0, 100 - (x - cx) * (x - cx)));
@@ -298,6 +304,8 @@ struct TanksApp : App {
 
 // ===================================================================== ROCKS (space rocks)
 struct RocksApp : App {
+  bool isGame() override { return true; }
+  void restart() override { reset(); }
   float sx = 120, sy = 70, sa = -PI / 2, vx = 0, vy = 0;
   struct Rock { float x, y, vx, vy; int size; float rot; uint8_t shape[8]; };
   struct Shot { float x, y, vx, vy; int life; };
@@ -363,6 +371,7 @@ struct RocksApp : App {
         if ((s.x - r.x) * (s.x - r.x) + (s.y - r.y) * (s.y - r.y) < rad * rad) {
           dead = true;
           score += (4 - r.size) * 20;
+          if (r.size == 3) Fx::shake(2, 150);
           Audio::blip(90 + r.size * 40, 120, Audio::W_NOISE, 0.4f);
           Rock old = r;
           boom(old.x, old.y, 4 + old.size * 3, old.size == 3 ? T.grey : old.size == 2 ? T.yel : T.red);
@@ -376,7 +385,7 @@ struct RocksApp : App {
       for (auto& r : rocks) {
         float rad = r.size * 5.f + 4;
         if ((sx - r.x) * (sx - r.x) + (sy - r.y) * (sy - r.y) < rad * rad) {
-          lives--; Audio::blip(70, 500, Audio::W_SAW, 0.5f);
+          lives--; Audio::blip(70, 500, Audio::W_SAW, 0.5f); Fx::shake(5, 400); Fx::flash(T.red);
           boom(sx, sy, 22, T.cyan); boom(sx, sy, 10, T.white);
           sx = 120; sy = 70; vx = vy = 0; safeT = millis();
           if (lives <= 0) { over = true; if (score > best) { best = score; saveScore("rocks", best); } }
@@ -419,6 +428,8 @@ struct RocksApp : App {
 
 // ===================================================================== HOPPER (road + river crossing)
 struct HopperApp : App {
+  bool isGame() override { return true; }
+  void restart() override { reset(); }
   static constexpr int CS = 12, COLS = 20, ROWS = 9, OY = 14;
   struct Lane { int type; float speed; std::vector<float> items; int len; };  // type 0 safe, 1 road, 2 river, 3 goal
   Lane lanes[ROWS];
@@ -444,7 +455,7 @@ struct HopperApp : App {
   void reset() { level = 1; score = 0; lives = 3; over = false; build(); }
   void enter() override { best = loadScore("hopper"); reset(); }
   void lose() {
-    lives--; deadT = millis(); Audio::blip(120, 300, Audio::W_SAW, 0.4f);
+    lives--; deadT = millis(); Audio::blip(120, 300, Audio::W_SAW, 0.4f); Fx::shake(3, 250); Fx::flash(T.red);
     if (lives <= 0) { over = true; if (score > best) { best = score; saveScore("hopper", best); } }
     fx = 10; fy = ROWS - 1;
   }

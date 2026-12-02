@@ -309,10 +309,12 @@ struct FiveApp : App {
   uint8_t marks[6][5];  // 0 none, 1 not in word, 2 elsewhere, 3 right spot
   uint8_t keyMark[26];
   int row = 0, len = 0, state = 0, streak = 0;  // state 0 play 1 win 2 lose
+  bool isDaily = false;
   FiveApp() { name = "FIVE"; }
   bool wantsAllKeys() override { return true; }
+  virtual const char* pick() { return FIVE_WORDS[random(FIVE_N)]; }
   void next() {
-    strcpy(word, FIVE_WORDS[random(FIVE_N)]);
+    strcpy(word, pick());
     memset(rows, 0, sizeof(rows)); memset(marks, 0, sizeof(marks)); memset(keyMark, 0, sizeof(keyMark));
     row = len = 0; state = 0;
   }
@@ -330,13 +332,13 @@ struct FiveApp : App {
       uint8_t& km = keyMark[g[i] - 'A'];
       km = std::max(km, marks[row][i]);
     }
-    if (!strncmp(g, word, 5)) { state = 1; streak++; saveScore("five", streak, false); Audio::blip(1320, 200, Audio::W_SQUARE, 0.3f); return; }
+    if (!strncmp(g, word, 5)) { state = 1; if (!isDaily) { streak++; saveScore("five", streak, false); } Audio::blip(1320, 200, Audio::W_SQUARE, 0.3f); Fx::burst(50, 15 + row * 17 + 8, T.green, 30, 80); return; }
     Audio::blip(500, 30, Audio::W_TRI, 0.2f);
-    if (++row >= 6) { state = 2; streak = 0; saveScore("five", 0, false); Audio::blip(150, 300, Audio::W_SAW, 0.3f); }
+    if (++row >= 6) { state = 2; if (!isDaily) { streak = 0; saveScore("five", 0, false); } Audio::blip(150, 300, Audio::W_SAW, 0.3f); }
     len = 0;
   }
   bool key(const KeyEv& e) override {
-    if (state) { if (e.code == K_ENTER || (e.code == K_CHAR && e.ch == ' ')) { next(); return true; } return e.code != K_ESC; }
+    if (state) { if (!isDaily && (e.code == K_ENTER || (e.code == K_CHAR && e.ch == ' '))) { next(); return true; } return e.code != K_ESC; }
     if (e.code == K_BACK) { if (len) rows[row][--len] = 0; return true; }
     if (e.code == K_ENTER) { if (len == 5) judge(); else toast("NEEDS 5 LETTERS", 700); return true; }
     if (e.code == K_CHAR && !e.fn && isalpha((unsigned char)e.ch) && len < 5) { rows[row][len++] = toupper(e.ch); return true; }
@@ -345,7 +347,7 @@ struct FiveApp : App {
   uint16_t mc(int m) { return m == 3 ? RGB(60, 190, 100) : m == 2 ? RGB(220, 170, 40) : m == 1 ? T.bg2 : T.panel; }
   void draw() override {
     background();
-    statusBar("FIVE", T.green);
+    statusBar(isDaily ? "DAILY WORD" : "FIVE", isDaily ? T.yel : T.green);
     int ts = 16, ox = 10, oy = 15;
     for (int r = 0; r < 6; r++) for (int i = 0; i < 5; i++) {
       int x = ox + i * (ts + 2), y = oy + r * (ts + 1);
@@ -366,11 +368,42 @@ struct FiveApp : App {
     snprintf(b, sizeof(b), "STREAK %d", streak); text(108, 68, b, T.yel, 1, false);
     cv.fillRect(108, 82, 7, 7, mc(3)); text(118, 82, "RIGHT SPOT", T.grey, 1, false);
     cv.fillRect(108, 93, 7, 7, mc(2)); text(118, 93, "IN THE WORD", T.grey, 1, false);
-    if (state == 1) text(108, 108, "GOT IT! OK = NEXT", T.green, 1, false);
-    if (state == 2) { snprintf(b, sizeof(b), "IT WAS %s", word); text(108, 106, b, T.red, 1, false); text(108, 115, "OK = NEXT", T.grey, 1, false); }
+    if (state == 1) text(108, 108, isDaily ? "SOLVED! SEE YOU TOMORROW" : "GOT IT! OK = NEXT", T.green, 1, false);
+    if (state == 2) { snprintf(b, sizeof(b), "IT WAS %s", word); text(108, 106, b, T.red, 1, false); text(108, 115, isDaily ? "NEW WORD TOMORROW" : "OK = NEXT", T.grey, 1, false); }
     hintBar({{"A-Z", "TYPE"}, {"OK", "GUESS"}, {"DEL", "ERASE"}, {"6", "TRIES"}});
   }
 };
+
+// ===================================================================== DAILY: one word a day for everyone, keep the streak going
+struct DailyApp : FiveApp {
+  int32_t day = -1, lastWin = -9, dstreak = 0;
+  DailyApp() { name = "DAILY"; isDaily = true; }
+  static int32_t today() { return (int32_t)(time(nullptr) / 86400); }
+  const char* pick() override { uint32_t h = (uint32_t)today() * 2654435761u; h ^= h >> 15; return FIVE_WORDS[h % FIVE_N]; }
+  const char* saveKey() override { return "daily"; }
+  void persist(Persist& p) override { FiveApp::persist(p); p.io(day); p.io(lastWin); p.io(dstreak); }
+  void enter() override {
+    if (day != today()) { if (lastWin < today() - 1) dstreak = 0; day = today(); next(); stateDirty = true; }
+    streak = dstreak;
+  }
+  bool key(const KeyEv& e) override {
+    int before = state;
+    bool r = FiveApp::key(e);
+    if (!before && state == 1) {
+      dstreak = lastWin == today() - 1 ? dstreak + 1 : 1;
+      lastWin = today(); streak = dstreak;
+      saveScore("daily", dstreak, false);
+      Fx::text(170, 60, "DAILY DONE!", T.yel, false);
+    }
+    if (!before && state == 2) { dstreak = 0; streak = 0; }
+    return r;
+  }
+  void draw() override {
+    FiveApp::draw();
+    if (time(nullptr) < 1700000000) text(108, 124 - 9, "SET THE CLOCK (TOOLS)", T.dim, 1, false);
+  }
+};
+App* appDaily = new DailyApp();
 
 // ===================================================================== LIFE (cellular automaton toy)
 struct LifeApp : App {

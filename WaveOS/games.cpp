@@ -138,7 +138,8 @@ void saveScore(const char* key, int val, bool isBest) {
   String* out = new String();
   for (auto& c : scores) { *out += c.first; *out += '='; *out += String(c.second); *out += "\r\n"; }
   sdWriteAsync("/waveos/scores.txt", out);
-  if (isBest && val > 0) { toast("NEW BEST!", 1600); fanfareT = millis(); }
+  if (isBest && val > 0) { toast("NEW BEST!", 1600); fanfareT = millis(); Fx::text(120, 60, "NEW BEST!", T.yel, true); }
+  Trophy::score(key, val);
 }
 static KeyCode dirKey(const KeyEv& e) {
   KeyCode k = e.nav();
@@ -150,6 +151,8 @@ static KeyCode dirKey(const KeyEv& e) {
 
 // ===================================================================== SNAKE
 struct SnakeApp : App {
+  bool isGame() override { return true; }
+  void restart() override { reset(); }
   static constexpr int CW = 24, CH = 17, CS = 6, GX = 6, GY = 16;
   struct Pt { int8_t x, y; };
   std::vector<Pt> body;
@@ -199,6 +202,8 @@ struct SnakeApp : App {
     if (dead) {
       over = true;
       Audio::blip(196, 120, Audio::W_SQUARE); Audio::blip(130, 300, Audio::W_SAW);
+      Fx::shake(4, 350); Fx::flash(T.red);
+      for (size_t k = 0; k < body.size(); k += 2) Fx::burst(GX + body[k].x * CS + 3, GY + body[k].y * CS + 3, gradc(k / (float)body.size()), 3, 60, 1);
       if (score > best) { best = score; saveScore("snake", best); }
       return;
     }
@@ -207,6 +212,8 @@ struct SnakeApp : App {
       score += 10;
       stepMs = std::max(55, stepMs - 4);
       Audio::blip(880 + score * 2, 50, Audio::W_SQUARE);
+      Fx::burst(GX + h.x * CS + 3, GY + h.y * CS + 3, T.green, 10, 50);
+      Fx::text(GX + h.x * CS + 3, GY + h.y * CS - 4, "+10", T.yel);
       placeFood();
     } else {
       body.erase(body.begin());
@@ -262,6 +269,8 @@ struct SnakeApp : App {
 
 // ===================================================================== 2048
 struct G2048App : App {
+  bool isGame() override { return true; }
+  void restart() override { reset(); }
   int g[4][4], ug[4][4];
   int score = 0, uscore = 0, best = 0, saved = 0;
   bool over = false, won = false, keepGoing = false, canUndo = false;
@@ -308,6 +317,7 @@ struct G2048App : App {
         if (i + 1 < n && vals[i] == vals[i + 1]) {
           at(src[i + 1], fx, fy); mv[nmv++] = {(int8_t)fx, (int8_t)fy, (int8_t)tx, (int8_t)ty, vals[i]};
           out[m] = vals[i] * 2; score += vals[i] * 2; merged[ty][tx] = true;
+          if (vals[i] >= 64) Fx::shake(vals[i] >= 512 ? 3 : 1.5f, 150);
           if (vals[i] * 2 == 2048) won = true;
           i++;
         } else out[m] = vals[i];

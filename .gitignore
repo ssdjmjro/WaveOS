@@ -8,3 +8,5 @@ debug/
 tools/channels.json
 tools/playlist_order.txt
 elfs/
+# the simulator is its own repository (WaveOS-Simulator), cloned into sim/
+sim/

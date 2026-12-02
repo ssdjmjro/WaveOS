@@ -1,0 +1,79 @@
+# Changelog
+
+WAVE OS uses [semantic versioning](https://semver.org) from 2.0.0 on: MAJOR.MINOR.PATCH.
+A new major version adds a whole new part of the device (or changes how it is used); minor versions add
+apps and features; patch versions fix bugs.
+
+## 2.0.0 — the big renewal
+
+### Games: 3 new, and every game feels better
+- **JUMPER** — a platformer: run, jump (hold for higher), stomp enemies, break bricks, hit coin blocks,
+  avoid spikes, reach the flag. Every world is generated and gets harder; 50 coins = an extra life.
+- **SKY ACE** — a shoot-'em-up: endless waves of darts, wobblers and gunships, power-ups (spread shot,
+  shield, bombs on SPACE / B) and a boss every 5th wave.
+- **NITRO** — a 3D road racer: curves, hills, traffic, checkpoints that add time, a sunset sky.
+- **Pause menu in every game** (ESC): RESUME / RESTART / QUIT.
+- **Effects everywhere**: particles, floating "+points", screen shake and flashes in Snake, Merge,
+  Blocks, Bricks, Glider, Typing, Starfall, Runner, Tanks, Rocks, Hopper, Pong and the new games — from a
+  shared effects engine with a fixed pool (no slowdown, no memory churn).
+
+### FUN: 4 new
+- **GEMS** — match-3 with falling animations, chain combos and 30 moves a game.
+- **AQUARIUM** — a living fish tank: feed them, add fish, tap the glass, tilt to slosh the water.
+- **DAILY** — the same 5-letter word for everyone each day, with a daily streak.
+- **TROPHIES** — 32 trophies to unlock across the whole system, plus play stats (time and opens per app,
+  total play time, songs played).
+
+### LAB: 3 new toys
+- **GALAXY** — 360 stars orbiting black holes; every key drops a black hole where it sits on the keyboard,
+  SPACE blows the galaxy apart, tilt to pull it around.
+- **PENDULUM** — a double pendulum; TWIN mode runs two that start 0.001 apart and shows chaos pulling them
+  apart. Earth / Mars / Moon gravity.
+- **VISUALIZER** — bars, ring, tunnel and oscilloscope that react to the music player (or the microphone).
+
+### Home and system
+- Apps slide in and out; the home icon breathes; a "today" line with the date and your trophies.
+- Quick panel, What's new, MIC category — see below.
+
+### The microphone works
+
+The Cardputer ADV's microphone (ES8311 codec) always read a constant value. The cause: M5Unified 0.3.0
+drives GPIO46 high as a power-hold pin during `M5.begin()` and never releases it on the Cardputer ADV, but
+GPIO46 is the codec's ADC data line (ASDOUT), so the pin fought the codec. WAVE OS now hands the pin back
+right after start-up and before every recording (the same fix as M5Unified 0.3.1, m5stack/M5Unified#456).
+The codec has a single I2S port, so while the mic listens the speaker is off and music pauses; both
+come back when you leave the app.
+
+### New: MIC category (home screen)
+- **RECORDER** — voice memos as 16 kHz WAV files in `/recordings/` (`REC001.wav` …), live waveform and
+  level meter, play back, delete. Up to 30 minutes per recording.
+- **TUNER** — guitar tuner (E A D G B E, snaps to the nearest string) or chromatic, with a cents needle
+  and an adjustable A4 reference (430–450 Hz). YIN pitch detection.
+- **SOUND METER** — loudness (a rough dB guide) with max / avg / min and a 9-second history, a live
+  28-band spectrum analyser, and a clap counter.
+- **VOICE FX** — hold SPACE and talk, let go and hear it back as Chipmunk, Monster, Robot, Reverse, Echo
+  or Alien.
+- **PIXEL PET** can hear you: press `V` and talk to it — it answers, gets happier and wakes up if you are
+  loud while it sleeps.
+- **MIC GAIN** in SETUP (Low … Max); `G` changes it inside the MIC apps.
+
+### New: quick panel (`Fn+Space`, from any app)
+Volume, brightness, mute, key lock, theme, mic gain, screen off and sleep in one place.
+
+### Also new
+- **What's new** screen the first time a new version starts.
+- **PC simulator** (separate repository,
+  [Cardputer-ADV-Simulator](https://github.com/ssdjmjro/Cardputer-ADV-Simulator)): runs this firmware on a
+  Linux PC in a drawn Cardputer ADV, including the microphone (the PC's mic).
+- Mic apps count as "busy", so auto sleep doesn't stop a recording or the tuner.
+- Version numbers are now MAJOR.MINOR.PATCH (`2.0.0`) and listed in this file.
+
+## 1.26 and earlier
+- **1.26** — LAB category (Fireworks, Sand, Fractal, Lava, Shapes), more customisation (8 themes,
+  wallpapers, name, key click, 12/24 h, battery %), graph and Pixel Pet upgrades, CLOCK, QR CODE, PONG;
+  then a GRAPH/CALC freeze fix and a 15 s loop watchdog.
+- Key lock (`Fn+C`), FILES manager, stuck-key and song-skip fixes.
+- **1.25** — sleep (`Fn+L`), saved game progress, crash log, IR hardening, METER.
+- **1.24** — global volume keys, faster drawing, game polish, IR browser, level / convert / decide tools.
+- **1.22** — relative-key synth, IR receive fix, metronome in tools, 6 new FUN apps.
+- **1.18** — faster music menu, compact library.

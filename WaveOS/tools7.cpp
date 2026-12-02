@@ -334,6 +334,7 @@ App* appQr = new QrApp();
 // PONG: first to 7. Left paddle Q / A, right paddle ; . (the arrow keys). 1 = vs CPU, 2 = two players.
 // =====================================================================================================
 struct PongApp : App {
+  bool isGame() override { return true; }
   static constexpr int TOP = 13, BOT = 125, PH = 22;
   float ly = 58, ry = 58, bx = 120, by = 69, vx = 0, vy = 0;
   int sl = 0, sr = 0, mode = 1, level = 1;  // mode 1 CPU, 2 two players; level 0 easy .. 2 hard
@@ -378,6 +379,8 @@ struct PongApp : App {
       Audio::blip(leftScored ? 1200 : 300, 120, Audio::W_TRI, 0.25f);
       if (sl >= 7 || sr >= 7) {
         st = OVER;
+        if (mode == 1 && sl >= 7 && sr == 0) Trophy::unlock("PONG MASTER");
+        if (sl >= 7) { Fx::burst(60, 60, T.green, 30, 90); Fx::text(120, 50, sl >= 7 && mode == 1 ? "YOU WIN!" : "LEFT WINS!", T.green, true); }
         if (mode == 1 && sl >= 7) { int sc = (level + 1) * 10 + (7 - sr); if (sc > best) { best = sc; saveScore("pong", sc); } }
       } else serve(leftScored ? -1 : 1);
     }

@@ -561,6 +561,7 @@ bool play(int idx, float start = -1) {
   const String& p = Lib::files[idx];
   if (start < 0) start = Stats::bookmark(p);  // long files continue where you stopped
   if (!Music::open(p.c_str(), start)) { toast(Music::error(), 3000); memLog("playfail"); return false; }
+  if (start < 1) Trophy::songPlayed();
   Music::setSpeed(speed);
   Music::setEQ(EQ[eq].b, EQ[eq].t);
   Music::setGain(1);
