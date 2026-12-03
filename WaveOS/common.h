@@ -217,6 +217,7 @@ String clockString();
 void memLog(const char* where);       // append free-heap numbers to /waveos/mem.txt                // "HH:MM" once the time was set over WiFi, else ""
 namespace Batt { extern float mv; extern int pct; extern bool usb, charging; void tick(); }
 void sdWriteAsync(const char* path, String* data);  // takes ownership; written in the background
+bool sdWriteNow(const char* path, const String& data);  // now, overwriting in place (no FAT search: no music stutter)
 bool sdWriteBusy();
 void saveSettingsLater();
 int loadScore(const char* key);

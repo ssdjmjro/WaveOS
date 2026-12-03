@@ -13,6 +13,13 @@ apps and features; patch versions fix bugs.
   the MP3 decoder think the file had ended; WAVE OS then reopened the song at that spot. A failed read is now
   tried again (and the file reopened at the same place) before giving up, so at most there is a short gap.
 
+- **FOLDERS is one A–Z list of artists** (with letter headers and A–Z jump), instead of being grouped by genre.
+- **No more stutter when leaving MUSIC or while it saves.** Saving a file emptied it first ("w"), and the next write
+  then searched the card's FAT for a free cluster: up to 1.5 s with the card locked, so the decoder ran dry
+  (~90 dropouts every time the play stats were saved). Files are now overwritten in place and cut to length:
+  play stats save in 74 ms instead of 2.1 s, 0 dropouts. Same for the song position (every 15 s), favourites,
+  settings and NOTES autosave. Background writes also wait for the music buffer to be full.
+
 ### Memory (the "not enough memory" message)
 - SYNTH kept its 12.8 KB echo buffer for good once it had been opened. It is now freed a few seconds after you
   leave SYNTH (kept while a loop plays).

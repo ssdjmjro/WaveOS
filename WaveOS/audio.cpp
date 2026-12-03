@@ -1040,6 +1040,12 @@ int bits() { return mBits; }
 const char* error() { return lastErr.c_str(); }
 uint32_t underrunCount() { return underruns; }
 uint32_t sdRetryCount() { return sdRetries; }
+// true when a background SD write may take the card now: no compressed song playing, or its buffer is
+// (nearly) full again, so the ~130 ms a slow card needs per write can't empty it
+bool bufferReady() {
+  if (!mActive || mPaused || fmt < F_MP3 || decDone || skipSamples) return true;
+  return rHead - rTail >= RING - 2400 - 512;
+}
 const char* format() {
   switch (fmt) { case F_WAV: return "WAV"; case F_MP3: return "MP3"; case F_FLAC: return "FLAC"; case F_AAC: return "AAC"; }
   return "";

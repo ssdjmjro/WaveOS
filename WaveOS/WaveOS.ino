@@ -69,11 +69,7 @@ static String settingsText() {
 void saveSettings() {  // now (used before deep sleep)
   if (!sdOK) return;
   ensureDir("/waveos");
-  File f = SD.open("/waveos/settings.txt", FILE_WRITE);
-  if (!f) return;
-  String s = settingsText();
-  f.write((const uint8_t*)s.c_str(), s.length());
-  f.close();
+  sdWriteNow("/waveos/settings.txt", settingsText());
 }
 void saveSettingsLater() {  // in the background (volume keys, settings screen)
   if (!sdOK) return;

@@ -1,6 +1,9 @@
 // WAVE OS - games: Snake + 2048 (high scores on SD)
 #include "common.h"
 #include "audio.h"
+#include <functional>
+#include <stdio.h>
+#include <unistd.h>
 
 // ---- background SD writes: the card can take seconds per file, so whole files are queued here and
 // written by a short-lived low priority task (a newer write of the same file replaces a queued one)
@@ -14,19 +17,58 @@ static void sdJobTask(void*) {
     if (sdJobs.empty()) { sdJobRun = false; xSemaphoreGive(sdJobMx); break; }
     SdJob j = sdJobs.front(); sdJobs.erase(sdJobs.begin());
     xSemaphoreGive(sdJobMx);
-    uint32_t t0 = millis();
-    File f = SD.open(j.path, FILE_WRITE);
-    uint32_t t1 = millis();
-    if (f) {  // in small pieces so the music decoder can read the card in between
-      const uint8_t* p = (const uint8_t*)j.data->c_str();
-      size_t n = j.data->length();
-      for (size_t o = 0; o < n; o += 512) { f.write(p + o, std::min<size_t>(512, n - o)); vTaskDelay(1); }
-      f.close();
+    uint32_t t0 = millis(), t1 = t0;
+    const uint8_t* p = (const uint8_t*)j.data->c_str();
+    size_t n = j.data->length();
+    // a slow card needs ~130 ms per piece: before each piece wait (max 0.5 s) until the music decoder has
+    // refilled its buffer, so a write can't empty it
+    auto pieces = [&](std::function<void(const uint8_t*, size_t)> wr) {
+      for (size_t o = 0; o < n; o += 512) {
+        for (int w = 0; w < 50 && !Music::bufferReady(); w++) vTaskDelay(pdMS_TO_TICKS(10));
+        wr(p + o, std::min<size_t>(512, n - o));
+        vTaskDelay(1);
+      }
+    };
+    // Overwrite the existing file in place, then cut it to length. Opening with "w" emptied the file and
+    // gave its cluster back; the next write then searched the FAT for a free one, which held the card for
+    // 1.5 s on a big card (8 KB of play stats made the music stutter every time you left MUSIC).
+    bool done = false;
+    String full = String("/sd") + j.path;  // SD.begin() mounts the card at /sd
+    if (FILE* fp = fopen(full.c_str(), "r+")) {
+      t1 = millis();
+      bool ok = true;
+      pieces([&](const uint8_t* d, size_t k) { if (ok && fwrite(d, 1, k, fp) != k) ok = false; });
+      ok = ok && fflush(fp) == 0;
+      done = ok && ftruncate(fileno(fp), n) == 0;
+      fclose(fp);
+    }
+    if (!done) {  // new file (or the in-place write failed): the old way
+      File f = SD.open(j.path, FILE_WRITE);
+      t1 = millis();
+      if (f) { pieces([&](const uint8_t* d, size_t k) { f.write(d, k); }); f.close(); }
     }
     Serial.printf("[perf] wrote %s (%u B) open=%ums total=%ums (background)\n", j.path.c_str(), (unsigned)j.data->length(), (unsigned)(t1 - t0), (unsigned)(millis() - t0));
     delete j.data;
   }
   vTaskDelete(nullptr);
+}
+// Write a whole small file now. Overwrites the existing file in place and cuts it to length: opening with
+// "w" gave the file's cluster back and the next write searched the FAT for a free one (up to 1.5 s with the
+// card locked, so the music decoder starved). Falls back to "w" for a new file.
+bool sdWriteNow(const char* path, const String& data) {
+  if (!sdOK) return false;
+  String full = String("/sd") + path;
+  if (FILE* fp = fopen(full.c_str(), "r+")) {
+    size_t n = data.length();
+    bool ok = fwrite(data.c_str(), 1, n, fp) == n && fflush(fp) == 0 && ftruncate(fileno(fp), n) == 0;
+    fclose(fp);
+    if (ok) return true;
+  }
+  File f = SD.open(path, FILE_WRITE);
+  if (!f) return false;
+  bool ok = f.write((const uint8_t*)data.c_str(), data.length()) == data.length();
+  f.close();
+  return ok;
 }
 void sdWriteAsync(const char* path, String* data) {
   if (!sdOK) { delete data; return; }

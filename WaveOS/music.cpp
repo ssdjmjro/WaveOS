@@ -116,10 +116,9 @@ void loadFavs() {
   f.close();
 }
 void saveFavs() {
-  File f = SD.open("/waveos/favs.txt", FILE_WRITE);
-  if (!f) return;
-  for (auto& s : favs) f.println(s);
-  f.close();
+  String d;
+  for (auto& s : favs) { d += s; d += "\r\n"; }
+  sdWriteNow("/waveos/favs.txt", d);
 }
 bool isFav(const String& p) { return std::find(favs.begin(), favs.end(), p) != favs.end(); }
 
@@ -545,10 +544,9 @@ void loadSource() {
 void setSource(const std::vector<int>& s, const char* name) { source = s; sourceName = name; buildOrder(); saveSource(); }
 void saveState() {
   if (!sdOK || cur < 0 || extPlay) return;
-  File f = SD.open("/waveos/music.txt", FILE_WRITE);
-  if (!f) return;
-  f.printf("%s\n%d\n%d\n%d\n%d\n%d\n", Lib::files[cur].c_str(), (int)Music::pos(), shuffle, repeat, eq, vis);
-  f.close();
+  char b[48];
+  snprintf(b, sizeof(b), "\n%d\n%d\n%d\n%d\n%d\n", (int)Music::pos(), shuffle, repeat, eq, vis);
+  sdWriteNow("/waveos/music.txt", Lib::files[cur] + b);  // every 15 s while playing: must not stall the card
 }
 void rememberBookmark() {
   if (cur >= 0 && !extPlay && Music::active() && Music::len() > 600) {
@@ -861,18 +859,19 @@ struct MusicApp : App {
         break;
       }
       case V_FOLDERS: {
+        // one A-Z list of artist folders (not grouped by genre), with letter headers like SONGS
         folderCache = Lib::folders();
-        std::vector<std::pair<String, String>> f;  // (genre, folder)
-        for (auto& d : folderCache) f.push_back({up(genreOf(d + "/x")), d});
-        std::sort(f.begin(), f.end(), [](const std::pair<String, String>& x, const std::pair<String, String>& y) {
-          return x.first != y.first ? x.first < y.first : up(parentName(x.second + "/x")) < up(parentName(y.second + "/x")); });
-        String lastG;
-        for (size_t i = 0; i < f.size(); i++) {
-          if (f[i].first != lastG) { hdrs.push_back(f[i].first); rows.push_back({R_HEADER, -1, (int16_t)(hdrs.size() - 1)}); lastG = f[i].first; }
-          int idx = std::find(folderCache.begin(), folderCache.end(), f[i].second) - folderCache.begin();
-          int cnt = 0, did = Lib::files.dirIndex(f[i].second, false);
+        std::vector<std::pair<String, int>> f;  // (ARTIST NAME, index in folderCache)
+        f.reserve(folderCache.size());
+        for (int i = 0; i < (int)folderCache.size() && i < 30000; i++) f.push_back({up(parentName(folderCache[i] + "/x")), i});
+        std::sort(f.begin(), f.end(), [](const std::pair<String, int>& x, const std::pair<String, int>& y) { return x.first < y.first; });
+        char lastH = 0;
+        for (auto& e : f) {
+          char h = e.first.length() && isalpha((unsigned char)e.first[0]) ? e.first[0] : '#';
+          if (h != lastH) { hdrs.push_back(String(h)); rows.push_back({R_HEADER, -1, (int16_t)(hdrs.size() - 1)}); lastH = h; }
+          int cnt = 0, did = Lib::files.dirIndex(folderCache[e.second], false);
           for (int q = 0; q < (int)Lib::files.size(); q++) if (Lib::files.dirId(q) == did) cnt++;
-          rows.push_back({R_FOLDER, (int16_t)idx, (int16_t)cnt});
+          rows.push_back({R_FOLDER, (int16_t)e.second, (int16_t)std::min(cnt, 32000)});
         }
         break;
       }

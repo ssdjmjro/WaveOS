@@ -57,7 +57,7 @@ struct NotesApp : App {
   }
   uint32_t lastAuto = 0;
   void tick() override {  // autosave while typing (power-off safe)
-    if (mode == EDIT && modified && millis() - lastAuto > 30000) { lastAuto = millis(); File f = SD.open(path, FILE_WRITE); if (f) { f.print(buf); f.close(); modified = false; } }
+    if (mode == EDIT && modified && millis() - lastAuto > 30000) { lastAuto = millis(); if (sdWriteNow(path.c_str(), buf)) modified = false; }
   }
 
   void open(const String& p) {
@@ -72,8 +72,7 @@ struct NotesApp : App {
   }
   void save() {
     if (!modified || !sdOK) return;
-    File f = SD.open(path, FILE_WRITE);
-    if (f) { f.print(buf); f.close(); modified = false; toast("SAVED"); }
+    if (sdWriteNow(path.c_str(), buf)) { modified = false; toast("SAVED"); }
     else toast("SAVE FAILED");
   }
   void layout() {

@@ -101,6 +101,7 @@ float abB();
 void abTick();
 const char* format();
 const char* error();      // why the last open() failed
+bool bufferReady();         // background SD writers wait for this (no stutter while music plays)
 uint32_t sdRetryCount();   // music SD reads that needed a retry
 uint32_t underrunCount();  // decoder could not keep up (for adaptive CPU speed)
 bool seeking();
