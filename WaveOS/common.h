@@ -8,7 +8,7 @@
 #include <type_traits>
 
 #define FW_NAME "WAVE OS"
-#define FW_VER  "2.0.0"
+#define FW_VER  "2.0.1"
 
 // ---------------------------------------------------------------- theme
 struct Theme {

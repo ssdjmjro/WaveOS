@@ -4,6 +4,31 @@ WAVE OS uses [semantic versioning](https://semver.org) from 2.0.0 on: MAJOR.MINO
 A new major version adds a whole new part of the device (or changes how it is used); minor versions add
 apps and features; patch versions fix bugs.
 
+## 2.0.1 — fixes and more free memory
+
+### Music
+- **Shuffling a playlist now survives a reboot.** On start-up the player saved an empty "ALL SONGS" list over the
+  saved one (`/waveos/source.txt`) just before reading it back, so after a restart shuffle played the whole card.
+- **Songs no longer stop and restart by themselves.** A single failed SD card read in the middle of a song made
+  the MP3 decoder think the file had ended; WAVE OS then reopened the song at that spot. A failed read is now
+  tried again (and the file reopened at the same place) before giving up, so at most there is a short gap.
+
+### Memory (the "not enough memory" message)
+- SYNTH kept its 12.8 KB echo buffer for good once it had been opened. It is now freed a few seconds after you
+  leave SYNTH (kept while a loop plays).
+- MUSIC gives the RAM of its song / folder / playlist lists back when you leave it (rebuilt when it opens).
+- The music library gives back the spare room of its lists after a scan (~3 KB with 400 songs, and a bigger
+  largest free block).
+- Smaller fixed buffers in IR (search, raw signals: -3.5 KB) and PENDULUM (trails: -1 KB).
+- `/waveos/mem.txt` now records which app was open; the USB heartbeat shows audio underruns and SD read retries.
+
+### IR
+- Flipper `NEC42ext` signals are sent (they were "not supported").
+- A signal that can't be sent now says which protocol it uses.
+
+### Other
+- The "What's new" pages only appear for a new major / minor version, not after a patch.
+
 ## 2.0.0 — the big renewal
 
 ### Games: 3 new, and every game feels better

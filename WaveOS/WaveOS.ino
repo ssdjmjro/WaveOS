@@ -136,7 +136,7 @@ void memLog(const char* where) {
   if (!sdOK) return;
   File f = SD.open("/waveos/mem.txt", FILE_APPEND);
   if (f && f.size() > 16000) { f.close(); SD.remove("/waveos/mem.txt"); f = SD.open("/waveos/mem.txt", FILE_WRITE); }  // don't grow forever
-  if (f) { f.printf("%s v%s free=%u maxblock=%u minfree=%u\n", where, FW_VER, (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMaxAllocHeap(), (unsigned)ESP.getMinFreeHeap()); f.close(); }
+  if (f) { f.printf("%s v%s free=%u maxblock=%u minfree=%u app=%s\n", where, FW_VER, (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMaxAllocHeap(), (unsigned)ESP.getMinFreeHeap(), cur ? cur->name : "-"); f.close(); }
 }
 
 // ------------------------------------------------------------------ app switching
@@ -1136,6 +1136,9 @@ bool showWhatsNew() {  // once per version
   if (v == FW_VER) return false;
   File w = SD.open("/waveos/version.txt", FILE_WRITE);
   if (w) { w.println(FW_VER); w.close(); }
+  // a patch release (2.0.0 -> 2.0.1) only fixes things: the pages are about the 2.0 features, don't show them again
+  String now = FW_VER;
+  if (v.length() && v.substring(0, v.lastIndexOf('.')) == now.substring(0, now.lastIndexOf('.'))) return false;
   return true;
 }
 
@@ -1248,6 +1251,7 @@ void loop() {
     memT = millis();
     Serial.printf("[mem] tick free=%u maxblock=%u minfree=%u app=%s music=%d\n", (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMaxAllocHeap(),
                   (unsigned)ESP.getMinFreeHeap(), cur->name, Music::active() && !Music::paused());
+    Serial.printf("[audio] underruns=%u sdretries=%u\n", (unsigned)Music::underrunCount(), (unsigned)Music::sdRetryCount());
     if (perfN) Serial.printf("[perf] app=%s frames=%u draw=%uus push=%uus worst=%ums\n", cur->name, (unsigned)perfN, (unsigned)(perfDraw / perfN),
                              (unsigned)(perfPush / perfN), (unsigned)perfMax);
     perfN = 0; perfDraw = perfPush = 0; perfMax = 0;

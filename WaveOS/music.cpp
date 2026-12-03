@@ -55,6 +55,8 @@ struct PathPool {
   String operator[](int i) const { return dir(i) + "/" + name(i); }
   size_t size() const { return ord.size(); }
   bool empty() const { return ord.empty(); }
+  // after a scan: give back the spare room the lists grew into (~1.5 KB for 400 songs)
+  void compact() { dirs.shrink_to_fit(); blocks.shrink_to_fit(); dirOf.shrink_to_fit(); nameOff.shrink_to_fit(); hash.shrink_to_fit(); ord.shrink_to_fit(); }
   void sortByName() {
     std::sort(ord.begin(), ord.end(), [&](uint16_t a, uint16_t b) {
       uint32_t oa = nameOff[a], ob = nameOff[b];
@@ -94,6 +96,7 @@ void scan() {
   scanDir("/music", 5);
   if (files.empty()) scanDir("/", 1);
   files.sortByName();
+  files.compact();
   scanned = true;
 }
 int find(const String& p) {
@@ -635,7 +638,9 @@ void libEnsureScanned() {
   else if (scanTask == 0) { Lib::scan(); Lib::loadFavs(); Stats::load(); }
   ready = true;
   memLog("scan");
-  Ctl::setSource({}, "ALL SONGS");
+  // the default list in memory only: setSource() would also write it to /waveos/source.txt, which wiped the
+  // saved playlist just before loadState() read it back (shuffling a playlist became ALL SONGS after a reboot)
+  Ctl::source.clear(); Ctl::sourceName = "ALL SONGS"; Ctl::buildOrder();
   Ctl::loadState();
 }
 void searchSongs(const String& q, std::vector<int>& out, int max) {
@@ -917,7 +922,12 @@ struct MusicApp : App {
     if (view == V_CTX) { build(); return; }
     setView((Music::active() || Lib::files.empty()) ? V_PLAYING : V_SONGS);
   }
-  void leave() override { Ctl::rememberBookmark(); if (Stats::dirty) { Stats::dirty = false; Stats::save(); } }
+  void leave() override {
+    Ctl::rememberBookmark(); if (Stats::dirty) { Stats::dirty = false; Stats::save(); }
+    // the lists are rebuilt by enter(): give their RAM (~6 KB with 400 songs) to the other apps meanwhile
+    rows.clear(); rows.shrink_to_fit(); hdrs.clear(); hdrs.shrink_to_fit();
+    folderCache.clear(); folderCache.shrink_to_fit(); plCache.clear(); plCache.shrink_to_fit();
+  }
   void playFrom(int song, bool shuffle) {
     std::vector<int> src = songsOfRows();
     const char* nm = view == V_SONGS ? "ALL SONGS" : view == V_FAVS ? "FAVOURITES" : view == V_QUEUE ? "QUEUE" : ctxName.c_str();

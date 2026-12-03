@@ -5,6 +5,8 @@
 #include "common.h"
 #include "audio.h"
 #include <functional>
+#include <memory>
+#include <new>
 #include <algorithm>
 
 static constexpr int IR_TX = 44;
@@ -441,7 +443,10 @@ static String sendIrSig(const IrSig& s) {
     File f = SD.open(irFileOpen);
     if (!f) return "";
     f.seek(s.dataPos);
-    static uint16_t buf[1024];
+    // only while sending (a 2 KB static buffer was RAM the music player could not use)
+    std::unique_ptr<uint16_t[]> hold(new (std::nothrow) uint16_t[1024]);
+    if (!hold) { f.close(); return "NO MEMORY"; }
+    uint16_t* buf = hold.get();
     static uint8_t chunk[256];
     int n = 0, got = 0, pos = 0, ch;
     bool data = false, any = false; long v = 0;
@@ -498,12 +503,14 @@ static String sendIrSig(const IrSig& s) {
     kb[n++] = 432;
     IrSender.sendRaw(kb, n, 37);
   }
-  else if (p == "NEC42") {  // 13-bit address + inverse, 8-bit command + inverse, LSB first
+  else if (p == "NEC42" || p == "NEC42ext") {  // 13-bit address + inverse, 8-bit command + inverse, LSB first
+    // (NEC42ext: the file holds all 26 address bits and all 16 command bits, nothing is inverted)
     static uint16_t nb[90];
     int n = 0;
     nb[n++] = 9000; nb[n++] = 4500;
     uint32_t ad = a & 0x1FFF, cm = c & 0xFF;
     uint64_t bits = ad | (uint64_t)(~ad & 0x1FFF) << 13 | (uint64_t)cm << 26 | (uint64_t)(~cm & 0xFF) << 34;
+    if (p == "NEC42ext") bits = (uint64_t)(a & 0x3FFFFFF) | (uint64_t)(c & 0xFFFF) << 26;
     for (int i = 0; i < 42; i++) { nb[n++] = 560; nb[n++] = (bits >> i & 1) ? 1690 : 560; }
     nb[n++] = 560;
     IrSender.sendRaw(nb, n, 38);
@@ -599,8 +606,8 @@ static void srchStart() {
   srchBusy = (bool)srchF;
 }
 static void srchStep() {  // ~16 KB per frame
-  static uint8_t buf[2048];
-  for (int k = 0; k < 8 && srchBusy; k++) {
+  static uint8_t buf[512];  // small: RAM is short while music plays
+  for (int k = 0; k < 32 && srchBusy; k++) {
     int n = srchF.read(buf, sizeof(buf));
     if (n <= 0) { srchLineDone(); srchF.close(); srchBusy = false; break; }
     for (int i = 0; i < n; i++) {
@@ -796,7 +803,7 @@ struct IRApp : App {
           else if (openIrFile(irDir + "/" + it)) { fileSel0 = fsel; fileLevel = 1; fsel = 0; }
           else toast("CAN'T OPEN FILE");
         }
-        else { String r = sendIrSig(irSigs[fsel]); if (r.length()) { lastInfo = r; sentT = millis(); } else toast("PROTOCOL NOT SUPPORTED"); }
+        else { String r = sendIrSig(irSigs[fsel]); if (r.length()) { lastInfo = r; sentT = millis(); } else toast((String("NOT SUPPORTED: ") + irSigs[fsel].proto).c_str()); }
         return true;
       }
       if (e.is('p') && fileLevel == 0) {

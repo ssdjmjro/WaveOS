@@ -128,7 +128,12 @@ static volatile int metroBpm = 0, metroBeats = 4, metroBeat = 0;
 static double metroAcc = 0;
 static volatile uint32_t metroFlash = 0;
 void setVolume(uint8_t v) { lastVol = v; M5.Speaker.setVolume(v); }
-void useDelay() { if (!dline) dline = (int16_t*)calloc(DL, sizeof(int16_t)); }  // synth echo buffer: only when the synth is used
+// The synth echo buffer (12.8 KB) is only kept while SYNTH is open or a loop plays. It used to stay allocated
+// forever after SYNTH was opened once: the music player then had 13 KB less. The audio task does both the
+// allocation and the freeing (it is the only reader), so it can never be freed while in use.
+static volatile bool dlineWanted = false;
+void useDelay() { dlineWanted = true; }
+void releaseDelay() { dlineWanted = false; }
 
 // ---------------------------------------------------------------- arpeggiator (owner 7)
 constexpr uint8_t OWNER_ARP = 7;
@@ -662,6 +667,7 @@ static volatile uint32_t rHead = 0, rTail = 0;
 static volatile int codecRate = 44100;
 static volatile bool decDone = false;
 volatile uint32_t underruns = 0;
+static volatile uint32_t sdRetries = 0;  // SD reads that failed once and worked on a retry
 static volatile uint32_t skipSamples = 0;  // FLAC seek: decode and discard
 static double cFrac = 0;
 static uint64_t consumed = 0;
@@ -678,10 +684,23 @@ String lastErr;
 // reset the device. Both paths now give the CPU away every few KB / samples.
 class YieldingSD : public AudioFileSourceSD {
  public:
-  using AudioFileSourceSD::AudioFileSourceSD;
+  explicit YieldingSD(const char* p) : AudioFileSourceSD(p), path(p) {}
+  String path;
   uint32_t got = 0;
   uint32_t read(void* d, uint32_t len) override {
     uint32_t r = AudioFileSourceSD::read(d, len);
+    // A read that fails in the middle of the file (the SD card busy with another task's write, a short
+    // contact problem) made the decoder think the song was over: it stopped and WAVE OS restarted it from
+    // that spot. Try again, then reopen the file at the same place, before giving up.
+    if (r == 0 && len) {
+      uint32_t at = getPos(), sz = getSize();
+      for (int i = 0; i < 4 && r == 0 && (sz == 0 || at < sz); i++) {
+        vTaskDelay(pdMS_TO_TICKS(15 << i));
+        if (i >= 1) { close(); if (!open(path.c_str())) continue; seek(at, SEEK_SET); sz = getSize(); }
+        r = AudioFileSourceSD::read(d, len);
+      }
+      if (r) sdRetries++;
+    }
     if ((got += r) >= 16384) { got = 0; vTaskDelay(1); }
     return r;
   }
@@ -1020,6 +1039,7 @@ int channels() { return mCh; }
 int bits() { return mBits; }
 const char* error() { return lastErr.c_str(); }
 uint32_t underrunCount() { return underruns; }
+uint32_t sdRetryCount() { return sdRetries; }
 const char* format() {
   switch (fmt) { case F_WAV: return "WAV"; case F_MP3: return "MP3"; case F_FLAC: return "FLAC"; case F_AAC: return "AAC"; }
   return "";
@@ -1111,10 +1131,12 @@ static void render(int16_t* out) {
   }
   // synth bus: resonant low-pass + tempo-synced delay (skipped when silent for a while to save power)
   static uint32_t silentBlocks = 0;
+  if ((dlineWanted || Looper::playing) && !dline) dline = (int16_t*)calloc(DL, sizeof(int16_t));
   bool anyVoice = false;
   for (auto& v : V) if (v.on && v.owner != OWNER_SFX) { anyVoice = true; break; }
   silentBlocks = anyVoice ? 0 : silentBlocks + 1;
   if (silentBlocks > 200) {  // ~3 s of silence: delay tail has died out
+    if (!dlineWanted && dline && !Looper::playing) { free(dline); dline = nullptr; }
     for (int i = 0; i < BLOCK; i++) {
       float m = mix[i];
       if (m > 0.85f) m = 0.85f + (m - 0.85f) / (1 + (m - 0.85f) * 6);

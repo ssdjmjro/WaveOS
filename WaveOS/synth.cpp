@@ -74,7 +74,7 @@ struct SynthApp : App {
     for (int n = 0; n < 128; n++) if (ref[n]) { ref[n] = 1; releaseNote(n); }
     allOff(0); arpClear();
   }
-  void leave() override { releaseAll(); }
+  void leave() override { releaseAll(); Audio::releaseDelay(); }
   std::vector<uint8_t> notesFor(int base) {
     std::vector<uint8_t> v;
     auto add = [&](int n) { if (n >= 0 && n < 128 && std::find(v.begin(), v.end(), n) == v.end()) v.push_back(n); };

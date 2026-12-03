@@ -99,7 +99,7 @@ App* appGalaxy = new GalaxyApp();
 // PENDULUM: a double pendulum. Two of them with a 0.001 rad difference show chaos: they split apart.
 // =====================================================================================================
 struct PendulumApp : App {
-  struct P { double a1, a2, w1, w2; float tx[120], ty[120]; int tn; uint16_t c; };
+  struct P { double a1, a2, w1, w2; int16_t tx[120], ty[120]; int tn; uint16_t c; };  // trail in screen pixels (int16: half the RAM of floats)
   P p[2];
   bool twin = true, trail = true, paused = false;
   float g = 9.81f;
@@ -138,7 +138,7 @@ struct PendulumApp : App {
       float x1 = 120 + sin(p[k].a1) * 26, y1 = 60 + cos(p[k].a1) * 26;
       float x2 = x1 + sin(p[k].a2) * 26, y2 = y1 + cos(p[k].a2) * 26;
       int n = p[k].tn % 120;
-      p[k].tx[n] = x2; p[k].ty[n] = y2; p[k].tn++;
+      p[k].tx[n] = (int16_t)x2; p[k].ty[n] = (int16_t)y2; p[k].tn++;
     }
   }
   void draw() override {

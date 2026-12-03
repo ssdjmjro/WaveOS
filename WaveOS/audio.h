@@ -10,6 +10,7 @@ constexpr int CHUNK = 64;    // sub-block for sample-accurate-ish timing (2 ms)
 
 void begin();
 void setVolume(uint8_t v);
+void releaseDelay();  // SYNTH closed: the echo buffer is freed once the sound has died out
 void useDelay();  // allocate the synth echo buffer (lazy, saves RAM)
 void suspend(bool s);            // release the speaker (so the mic can use I2S)
 void metronome(int bpm, int beats);  // bpm 0 = off
@@ -100,6 +101,7 @@ float abB();
 void abTick();
 const char* format();
 const char* error();      // why the last open() failed
+uint32_t sdRetryCount();   // music SD reads that needed a retry
 uint32_t underrunCount();  // decoder could not keep up (for adaptive CPU speed)
 bool seeking();
 }  // namespace Music
