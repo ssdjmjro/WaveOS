@@ -8,7 +8,7 @@
 #include <type_traits>
 
 #define FW_NAME "WAVE OS"
-#define FW_VER  "2.0.1"
+#define FW_VER  "2.1.0"
 
 // ---------------------------------------------------------------- theme
 struct Theme {
@@ -56,7 +56,7 @@ enum IconId { IC_MUSIC, IC_SYNTH, IC_MIDI, IC_IR, IC_TOOLS, IC_NOTES, IC_GAMES, 
               IC_TTT, IC_BUBBLES, IC_ORACLE, IC_WIFI, IC_FLASH, IC_MORSE,
               IC_LIGHTS, IC_SLIDE, IC_REFLEX, IC_CODE, IC_FIVE, IC_LIFE, IC_METRO, IC_LEVEL, IC_CONV, IC_DECIDE, IC_METER, IC_FILES, IC_CLOCK, IC_QR, IC_PONG, IC_LAB, IC_FIREWORKS, IC_SAND, IC_FRACTAL, IC_LAVA, IC_SHAPES,
               IC_MIC, IC_REC, IC_TUNER, IC_DBMETER, IC_VOICEFX,
-              IC_JUMPER, IC_SKYACE, IC_NITRO, IC_GEMS, IC_AQUA, IC_DAILY, IC_TROPHY, IC_GALAXY, IC_PENDULUM, IC_VISUAL, IC_COUNT };
+              IC_JUMPER, IC_SKYACE, IC_NITRO, IC_GEMS, IC_AQUA, IC_DAILY, IC_TROPHY, IC_GALAXY, IC_PENDULUM, IC_VISUAL, IC_ELEMENTS, IC_COUNT };
 
 // ---------------------------------------------------------------- input
 enum KeyCode : uint8_t { K_NONE, K_CHAR, K_UP, K_DOWN, K_LEFT, K_RIGHT, K_ENTER, K_BACK, K_ESC, K_TAB };
@@ -132,7 +132,7 @@ extern App *appHome, *appMusic, *appSynth, *appIR, *appTools, *appNotes, *appGam
            *appLevel, *appConvert, *appDecide, *appMeter, *appFiles, *appClock, *appQr, *appPong,
            *appLab, *appFireworks, *appSand, *appFractal, *appLava, *appShapes,
            *appMic, *appRecorder, *appTuner, *appSoundMeter, *appVoiceFx, *appTrophies,
-           *appJumper, *appSkyAce, *appNitro, *appGems, *appAquarium, *appDaily, *appGalaxy, *appPendulum, *appVisualizer;
+           *appJumper, *appSkyAce, *appNitro, *appGems, *appAquarium, *appDaily, *appGalaxy, *appPendulum, *appVisualizer, *appElements;
 
 // ---------------------------------------------------------------- settings
 struct Settings {

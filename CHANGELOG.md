@@ -4,6 +4,24 @@ WAVE OS uses [semantic versioning](https://semver.org) from 2.0.0 on: MAJOR.MINO
 A new major version adds a whole new part of the device (or changes how it is used); minor versions add
 apps and features; patch versions fix bugs.
 
+## 2.1.0 — periodic table
+
+### New: ELEMENTS (TOOLS)
+- **The periodic table**: all 118 elements in the real layout (lanthanides and actinides in their own rows),
+  coloured by category. An info box in the gap of the table shows the selected element's symbol, name, number,
+  atomic mass and category; the line below shows its electron configuration and electronegativity.
+- **TAB changes the colours** to show trends: CATEGORY, ELECTRONEGATIVITY (blue -> red heat map), STATE at 20 °C
+  (solid / liquid / gas) and BLOCK (s / p / d / f), each with a legend.
+- **Find by typing**: a symbol (`F` `E` -> Fe, `Z` -> Zn) or an atomic number (`2` `6` -> iron).
+- **OK opens the element card**: big tile, full category, group / period / block, electron configuration,
+  electrons per shell, electronegativity, state, protons / electrons / neutrons. `< >` steps through all 118.
+- Electron configurations are computed from the filling order plus the 20 known exceptions (Cr, Cu, Pd, Gd, U, Lr...),
+  checked to add up for every element. Remembers the last element and colour mode.
+- Also found from the home search ("periodic", "elements", "chemistry").
+
+### Other
+- A "What's new" page for 2.1.
+
 ## 2.0.1 — fixes and more free memory
 
 ### Music
