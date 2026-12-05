@@ -160,9 +160,9 @@ void goHome() { openApp(appHome); }
 // ===================================================================== HOME (+ global search)
 struct HomeApp : App {
   struct Item { const char* n; int icon; App** target; };
-  static constexpr int N = 11;
+  static constexpr int N = 12;
   Item items[N] = {{"MUSIC", IC_MUSIC, &appMusic}, {"SYNTH", IC_SYNTH, &appSynth}, {"DRUMS", IC_DRUMS, &appDrums},
-                   {"IR", IC_IR, &appIR},
+                   {"IR", IC_IR, &appIR}, {"NFC", IC_NFC, &appNfc},
                    {"TOOLS", IC_TOOLS, &appTools}, {"NOTES", IC_NOTES, &appNotes}, {"GAMES", IC_GAMES, &appGames},
                    {"FUN", IC_FUN, &appFun}, {"LAB", IC_LAB, &appLab}, {"MIC", IC_MIC, &appMic}, {"SETUP", IC_SETUP, &appSettings}};
   int sel = 0;
@@ -190,12 +190,13 @@ struct HomeApp : App {
       case 1: return Looper::playing ? "LOOPER RUNNING" : "ARP CHORDS LOOPER";
       case 2: return Drums::playing ? "BEAT RUNNING" : "16 STEP DRUM MACHINE";
       case 3: return "TV  LEARN  RECEIVE  .IR";
-      case 4: return "CALC CLOCK QR";
-      case 5: return "MARKDOWN ON SD";
-      case 6: return "21 GAMES";
-      case 7: return "GEMS AQUARIUM DAILY";
-      case 8: return "8 TOYS: GALAXY + MORE";
-      case 9: return Mic::active() ? "LISTENING" : "RECORD TUNE MEASURE";
+      case 4: return "PN532 READ WRITE TAGS";
+      case 5: return "CALC CLOCK QR";
+      case 6: return "MARKDOWN ON SD";
+      case 7: return "21 GAMES";
+      case 8: return "GEMS AQUARIUM DAILY";
+      case 9: return "9 TOYS: SLITS + MORE";
+      case 10: return Mic::active() ? "LISTENING" : "RECORD TUNE MEASURE";
       default: return "SOUND SCREEN THEME";
     }
   }
@@ -211,7 +212,7 @@ struct HomeApp : App {
                               {"SUDOKU", "1"}, {"WORDS", "2"}, {"PET", "3"}, {"DOODLE", "5"}, {"TIC TAC TOE", "6"}, {"BUBBLES", "7"}, {"ORACLE", "8"},
                               {"FLASHLIGHT", "l"}, {"MORSE", "o"}, {"FIVE", ""}, {"CODE", ""}, {"LIGHTS", ""}, {"SLIDE", ""},
                               {"REFLEX", ""}, {"LIFE", ""}, {"METRONOME", ""}, {"LEVEL", ""}, {"CONVERT", ""}, {"DECIDE", ""}, {"METER", ""}, {"MULTIMETER", ""}, {"VOLTMETER", ""}, {"FILES", ""}, {"FILE MANAGER", ""}, {"CLOCK", ""}, {"ALARM", ""}, {"QR CODE", ""}, {"PONG", ""}, {"FIREWORKS", ""}, {"SAND", ""}, {"FRACTAL", ""}, {"LAVA", ""}, {"SHAPES", ""}, {"RECORDER", ""}, {"VOICE MEMO", ""}, {"TUNER", ""}, {"GUITAR TUNER", ""}, {"SOUND METER", ""}, {"DECIBEL", ""}, {"CLAP", ""}, {"SPECTRUM", ""}, {"VOICE FX", ""},
-                              {"JUMPER", ""}, {"PLATFORMER", ""}, {"SKY ACE", ""}, {"NITRO", ""}, {"RACING", ""}, {"GEMS", ""}, {"MATCH 3", ""}, {"AQUARIUM", ""}, {"FISH", ""}, {"DAILY", ""}, {"TROPHIES", ""}, {"STATS", ""}, {"GALAXY", ""}, {"PENDULUM", ""}, {"VISUALIZER", ""}, {"ELEMENTS", ""}, {"PERIODIC TABLE", ""}, {"CHEMISTRY", ""}};
+                              {"JUMPER", ""}, {"PLATFORMER", ""}, {"SKY ACE", ""}, {"NITRO", ""}, {"RACING", ""}, {"GEMS", ""}, {"MATCH 3", ""}, {"AQUARIUM", ""}, {"FISH", ""}, {"DAILY", ""}, {"TROPHIES", ""}, {"STATS", ""}, {"GALAXY", ""}, {"PENDULUM", ""}, {"VISUALIZER", ""}, {"ELEMENTS", ""}, {"PERIODIC TABLE", ""}, {"CHEMISTRY", ""}, {"SLITS", ""}, {"DOUBLE SLIT", ""}, {"INTERFERENCE", ""}, {"NFC", ""}, {"PN532", ""}, {"RFID", ""}};
     for (int i = 0; i < (int)(sizeof(extra) / sizeof(extra[0])); i++) { String n = extra[i][0]; n.toLowerCase(); if (n.indexOf(lq) >= 0) res.push_back({3, i, String("APP  ") + extra[i][0]}); }
     std::vector<int> songs;
     searchSongs(q, songs, 6);
@@ -231,7 +232,7 @@ struct HomeApp : App {
                     appSudoku, appWords, appPet, appDoodle, appTtt, appBubbles, appOracle, appFlash, appMorse,
                     appFive, appCode, appLights, appSlide, appReflex, appLife, appMetro, appLevel, appConvert, appDecide, appMeter, appMeter, appMeter, appFiles, appFiles, appClock, appClock, appQr, appPong, appFireworks, appSand, appFractal, appLava, appShapes,
                     appRecorder, appRecorder, appTuner, appTuner, appSoundMeter, appSoundMeter, appSoundMeter, appSoundMeter, appVoiceFx,
-                    appJumper, appJumper, appSkyAce, appNitro, appNitro, appGems, appGems, appAquarium, appAquarium, appDaily, appTrophies, appTrophies, appGalaxy, appPendulum, appVisualizer, appElements, appElements, appElements};
+                    appJumper, appJumper, appSkyAce, appNitro, appNitro, appGems, appGems, appAquarium, appAquarium, appDaily, appTrophies, appTrophies, appGalaxy, appPendulum, appVisualizer, appElements, appElements, appElements, appSlits, appSlits, appSlits, appNfc, appNfc, appNfc};
       openApp(sub[r.idx]);
     }
   }
@@ -816,8 +817,8 @@ void setup() {
   appLab = new MenuApp("LAB", {{"FIREWORKS", "EVERY KEY", IC_FIREWORKS, &appFireworks}, {"SAND", "PHYSICS BOX", IC_SAND, &appSand},
                                {"FRACTAL", "ZOOM FOREVER", IC_FRACTAL, &appFractal}, {"LAVA", "LAVA LAMP", IC_LAVA, &appLava},
                                {"SHAPES", "3D + TILT", IC_SHAPES, &appShapes}, {"GALAXY", "BLACK HOLES", IC_GALAXY, &appGalaxy},
-                               {"PENDULUM", "CHAOS", IC_PENDULUM, &appPendulum}, {"VISUALIZER", "MUSIC + MIC", IC_VISUAL, &appVisualizer}}, accPink);
-  for (App* a : {appFireworks, appSand, appFractal, appLava, appShapes, appGalaxy, appPendulum, appVisualizer}) a->parent = appLab;
+                               {"PENDULUM", "CHAOS", IC_PENDULUM, &appPendulum}, {"VISUALIZER", "MUSIC + MIC", IC_VISUAL, &appVisualizer}, {"SLITS", "DOUBLE SLIT", IC_SLITS, &appSlits}}, accPink);
+  for (App* a : {appFireworks, appSand, appFractal, appLava, appShapes, appGalaxy, appPendulum, appVisualizer, appSlits}) a->parent = appLab;
   appMic = new MenuApp("MIC", {{"RECORDER", "VOICE MEMOS", IC_REC, &appRecorder}, {"TUNER", "GUITAR", IC_TUNER, &appTuner},
                                {"SOUND METER", "DB + CLAPS", IC_DBMETER, &appSoundMeter}, {"VOICE FX", "ROBOT VOICE", IC_VOICEFX, &appVoiceFx}}, accRed);
   for (App* a : {appRecorder, appTuner, appSoundMeter, appVoiceFx}) a->parent = appMic;
@@ -891,7 +892,7 @@ void setup() {
                    appFlappy, appTyping, appRhythm, appStarfall, appMines, appDuel, appEcho, appRunner, appMaze, appFour, appTanks, appRocks,
                    appHopper, appSudoku, appWords, appPet, appDoodle, appTtt, appBubbles, appOracle, appFive, appCode, appLights, appSlide,
                    appReflex, appLife, appMic, appRecorder, appTuner, appSoundMeter, appVoiceFx, appJumper, appSkyAce, appNitro, appGems, appAquarium,
-                   appDaily, appTrophies, appGalaxy, appPendulum, appVisualizer, appElements})
+                   appDaily, appTrophies, appGalaxy, appPendulum, appVisualizer, appElements, appSlits, appNfc})
       if (a && n == a->name) { openApp(a); break; }
   }
   if (showWhatsNew()) openWhatsNew();
@@ -971,6 +972,8 @@ static void serialDev(std::vector<KeyEv>& keys) {
         Serial.write(row, 480);
       }
       Serial.flush();
+    } else if (!strcmp(line, "NFCDIAG")) {
+      extern void nfcDiag(); nfcDiag();
     } else if (line[0] == 'K' && line[1]) {
       KeyEv e;
       const char* k = line + 1;
@@ -1085,7 +1088,7 @@ struct WhatsNewApp : App {
   WhatsNewApp() { name = "WHATS NEW"; }
   bool key(const KeyEv& e) override {
     KeyCode k = e.nav();
-    if (k == K_RIGHT || k == K_DOWN || e.code == K_ENTER || (e.code == K_CHAR && e.ch == ' ')) { if (++page > 3) goHome(); return true; }
+    if (k == K_RIGHT || k == K_DOWN || e.code == K_ENTER || (e.code == K_CHAR && e.ch == ' ')) { if (++page > 4) goHome(); return true; }
     if (k == K_LEFT || k == K_UP) { if (page) page--; return true; }
     if (e.code == K_ESC) { goHome(); return true; }
     return true;
@@ -1094,6 +1097,16 @@ struct WhatsNewApp : App {
     background();
     statusBar("WHAT'S NEW", T.cyan);
     if (page == 0) {
+      textC(120, 18, "WAVE OS 2.2", T.white, 2);
+      drawIcon(10, 36, IC_SLITS, 2, T.pink);
+      text(48, 36, "LAB > SLITS: 1-10 SLITS,", T.white, 1, false);
+      text(48, 46, "15 SETTINGS, WHITE LIGHT,", T.white, 1, false);
+      text(48, 56, "ELECTRONS, DETECTOR", T.white, 1, false);
+      drawIcon(10, 74, IC_NFC, 2, T.yel);
+      text(48, 76, "NEW NFC SLOT: PN532 ON THE", T.white, 1, false);
+      text(48, 86, "ANY GPIO (I2C): READ, DUMP,", T.white, 1, false);
+      text(48, 96, "WRITE LINKS TO NTAG TAGS", T.white, 1, false);
+    } else if (page == 1) {
       textC(120, 18, "WAVE OS 2.1", T.white, 2);
       textC(120, 36, "PERIODIC TABLE", T.cyan, 1, false);
       drawIcon(10, 52, IC_ELEMENTS, 2, T.green);
@@ -1102,7 +1115,7 @@ struct WhatsNewApp : App {
       text(48, 70, "TAB: CATEGORY / EN / STATE", T.white, 1, false);
       text(48, 84, "MUSIC: FOLDERS A-Z, NO", T.yel, 1, false);
       text(48, 94, "STUTTER, SHUFFLE KEPT", T.yel, 1, false);
-    } else if (page == 1) {
+    } else if (page == 2) {
       textC(120, 18, "WAVE OS 2.0", T.white, 2);
       textC(120, 36, "THE BIG RENEWAL", T.cyan, 1, false);
       drawIcon(10, 52, IC_JUMPER, 2, T.blue);
@@ -1111,7 +1124,7 @@ struct WhatsNewApp : App {
       text(48, 70, "EFFECTS IN EVERY GAME", T.white, 1, false);
       text(48, 84, "FUN: GEMS, AQUARIUM, DAILY", T.green, 1, false);
       text(48, 94, "LAB: GALAXY, PENDULUM, VIS", T.pink, 1, false);
-    } else if (page == 2) {
+    } else if (page == 3) {
       textC(120, 18, "THE MIC WORKS", T.white, 2);
       drawIcon(14, 44, IC_MIC, 2, T.red);
       text(54, 44, "NEW MIC CATEGORY:", T.grey, 1, false);
@@ -1123,12 +1136,12 @@ struct WhatsNewApp : App {
       textC(120, 18, "ALSO NEW", T.white, 2);
       text(12, 40, "FN+SPACE", T.cyan, 1, false); text(72, 40, "QUICK PANEL: VOLUME,", T.white, 1, false);
       text(72, 50, "BRIGHTNESS, THEME, SLEEP", T.white, 1, false);
-      text(12, 64, "TROPHIES", T.yel, 1, false); text(72, 64, "32 TO UNLOCK + STATS", T.white, 1, false);
+      text(12, 64, "TROPHIES", T.yel, 1, false); text(72, 64, "34 TO UNLOCK + STATS", T.white, 1, false);
       text(12, 78, "PC", T.cyan, 1, false); text(72, 78, "SIMULATOR FOR LINUX", T.white, 1, false);
       text(12, 94, "V" FW_VER, T.dim, 1, false); text(72, 94, "SEE CHANGELOG.MD", T.dim, 1, false);
     }
-    for (int i = 0; i < 4; i++) cv.fillRect(106 + i * 8, 106, page == i ? 6 : 3, 3, page == i ? T.cyan : T.dim);
-    hintBar({{"OK", page < 3 ? "NEXT" : "DONE"}, {"ESC", "SKIP"}});
+    for (int i = 0; i < 5; i++) cv.fillRect(102 + i * 8, 106, page == i ? 6 : 3, 3, page == i ? T.cyan : T.dim);
+    hintBar({{"OK", page < 4 ? "NEXT" : "DONE"}, {"ESC", "SKIP"}});
   }
 };
 void openWhatsNew() { static WhatsNewApp wn; openApp(&wn); }

@@ -39,6 +39,8 @@ static const Def DEFS[] = {
     {"DJ", "PLAY 20 SONGS", nullptr, 0},
     {"PONG MASTER", "WIN PONG 7-0", nullptr, 0},
     {"COLLECTOR", "UNLOCK 20 TROPHIES", nullptr, 0},
+    {"TAG READER", "SCAN AN NFC TAG", nullptr, 0},
+    {"WAVE OR PARTICLE", "WATCH WHICH SLIT", nullptr, 0},
 };
 static constexpr int N = sizeof(DEFS) / sizeof(DEFS[0]);
 static uint64_t got = 0;

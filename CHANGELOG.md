@@ -4,6 +4,38 @@ WAVE OS uses [semantic versioning](https://semver.org) from 2.0.0 on: MAJOR.MINO
 A new major version adds a whole new part of the device (or changes how it is used); minor versions add
 apps and features; patch versions fix bugs.
 
+## 2.2.0 — slits and NFC
+
+### New: SLITS (LAB)
+- **The slit experiment** as a ripple tank: a plane wave hits a wall with **1-10 slits**; every point of every
+  slit sends out a circular wave (Huygens) and they add up or cancel.
+- **Smooth, sharp waves at full resolution**: the waves are worked out on a small grid as a slowly changing
+  envelope and every pixel adds its own exact wave phase, so there are no blocks (5 KB of RAM, ~30 fps).
+  Brightness follows the wave's strength: the lines where the slits cancel stay dark.
+- **The screen** on the right shows the light as you would see it, plus a brightness graph.
+- **15 settings** (TAB opens the menu; outside it ^v picks one and < > changes it): SLITS, SLIT WIDTH, GAP,
+  COLOR (400-700 nm), SOURCE (laser / white light with rainbow fringes / electrons), SCREEN AT, VIEW
+  (waves / brightness / particles), DETECTOR, CLOSE SLIT, PHASE STEP (steers the beam, like a phased array),
+  COLOR MAP (light / heat / ice / mono), CONTRAST, SPEED, GRAPH, PRESET.
+- **8 presets** (OK): Young, single slit, grating, white light, electrons one by one, which path, beam steer,
+  one slit closed. Keys: `0`-`9` slit count, V view, W source, C colours, D detector, X close a slit, G graph.
+
+### New: NFC (its own home slot)
+- For a **PN532** module over I2C (address 0x24) on **any two GPIOs**: Grove (SDA G2, SCL G1, the default)
+  or the EXT header (G3 G4 G5 G6 G13 G15). **P** picks the pins, **A** finds the module by trying every pair.
+  Shows how to wire it and keeps checking until it answers; the pins are remembered.
+- **Scan**: hold a 13.56 MHz tag (ISO 14443A) on the reader: UID, ATQA / SAK, type (NTAG213/215/216,
+  Ultralight, MIFARE Classic 1K/4K/Mini, ISO-DEP cards and phones) and the last 5 tags seen.
+- **NTAG / Ultralight**: reads the pages and decodes the NDEF message (links and text); **OK** reads all pages,
+  then a hex + text dump.
+- **MIFARE Classic**: OK reads the sectors that use well-known default keys (factory, MAD, NFC Forum), one
+  step per frame so the screen keeps moving; locked sectors are marked.
+- **W writes a link or text** to an NTAG (from page 4, checks the capability container and write protection).
+- **S saves** the dump to `/nfc/<UID>.txt`.
+- New trophies: TAG READER, WAVE OR PARTICLE (34 in total).
+- Simulator: a pretend PN532 with a virtual NTAG215 or MIFARE Classic tag (`WAVEOS_SIM_NFC=ntag|classic`,
+  stdin `!nfc ntag|classic|none|off`); blue colours no longer show as black in the simulator window.
+
 ## 2.1.0 — periodic table
 
 ### New: ELEMENTS (TOOLS)
